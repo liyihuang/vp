@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Virtual Piano</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Top Studio Header & Control Panel -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="brand-text">
+          <h1>Virtual Piano</h1>
+          <span id="audio-status" class="status-pill status-synth" title="音色引擎状态">合成音色就绪 · 加载大钢琴采样中…</span>
+        </div>
+      </div>
+
+      <!-- Live Note / Chord Display -->
+      <div class="display-screen" aria-live="polite">
+        <div class="display-row">
+          <span class="display-label">NOTE</span>
+          <span id="active-notes" class="display-value">—</span>
+        </div>
+        <div class="display-divider"></div>
+        <div class="display-row">
+          <span class="display-label">CHORD</span>
+          <span id="active-chord" class="display-value accent">—</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Toolbar (OnlinePianist-style clean controls) -->
+    <section class="toolbar" aria-label="钢琴控制栏">
+      <!-- Note Labels Mode -->
+      <div class="control-group">
+        <span class="control-label">音名标注</span>
+        <div class="segmented" role="group" aria-label="音名标注（可多选）">
+          <button type="button" class="seg-btn active" data-label="letter" aria-pressed="true">C4</button>
+          <button type="button" class="seg-btn" data-label="jianpu" aria-pressed="false">简谱</button>
+          <button type="button" class="seg-btn" data-label="solfege" aria-pressed="false">Do Re Mi</button>
+        </div>
+      </div>
+
+      <!-- PC Keyboard Overlay Toggle -->
+      <div class="control-group">
+        <span class="control-label">键盘提示</span>
+        <button type="button" id="btn-key-assist" class="toggle-btn active" aria-pressed="true">
+          <span class="dot"></span>显示按键
+        </button>
+      </div>
+
+      <!-- Sustain Toggle -->
+      <div class="control-group">
+        <span class="control-label">延音 (Space)</span>
+        <button type="button" id="btn-sustain" class="toggle-btn" aria-pressed="false">
+          <span class="dot"></span>延音关
+        </button>
+      </div>
+
+      <!-- Transpose -->
+      <div class="control-group">
+        <span class="control-label">移调</span>
+        <div class="stepper">
+          <button type="button" id="btn-transpose-down" class="step-btn" title="降一个音 (↓ / C)">−</button>
+          <span id="transpose-value" class="step-val">0</span>
+          <button type="button" id="btn-transpose-up" class="step-btn" title="升一个音 (↑ / V)">+</button>
+        </div>
+      </div>
+
+      <!-- Keyboard Range / Zoom -->
+      <div class="control-group">
+        <span class="control-label">视野</span>
+        <select id="select-range" class="select-input" aria-label="选择显示音域">
+          <option value="2">2 个八度</option>
+          <option value="3" selected>3 个八度 (推荐)</option>
+          <option value="4">4 个八度</option>
+          <option value="5">5 个八度</option>
+          <option value="full">完整 88 键</option>
+        </select>
+      </div>
+
+      <!-- Octave Shift -->
+      <div class="control-group">
+        <span class="control-label">起始八度</span>
+        <div class="stepper">
+          <button type="button" id="btn-oct-down" class="step-btn" title="低八度 (←)">−</button>
+          <span id="octave-value" class="step-val">C3</span>
+          <button type="button" id="btn-oct-up" class="step-btn" title="高八度 (→)">+</button>
+        </div>
+      </div>
+
+      <!-- Volume -->
+      <div class="control-group volume-group">
+        <span class="control-label">音量</span>
+        <input type="range" id="volume-slider" min="0" max="100" value="80" aria-label="音量" />
+      </div>
+    </section>
+
+    <!-- Mini 88-Key Overview Navigator -->
+    <section class="minimap-wrap" aria-label="88键全局导航条">
+      <div id="minimap" class="minimap">
+        <div id="minimap-keys" class="minimap-keys"></div>
+        <div id="minimap-viewport" class="minimap-viewport" title="拖动或点击切换音域"></div>
+      </div>
+    </section>
+
+    <!-- Piano Stage -->
+    <main class="piano-stage">
+      <div class="piano-chassis">
+        <!-- Red Felt Strip above keys like a real grand piano -->
+        <div class="felt-strip"></div>
+        <!-- Interactive Keyboard Container -->
+        <div id="piano-scroll" class="piano-scroll">
+          <div id="piano-keyboard" class="piano-keyboard" role="application" aria-label="虚拟钢琴键盘"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Subtle Footer Hint -->
+    <footer class="footer">
+      <span>支持鼠标点击/滑奏、触屏多点触控、键盘（<kbd>A</kbd>-<kbd>'</kbd> 白键 / <kbd>W E T Y U O P</kbd> 黑键）、<kbd>Z</kbd><kbd>X</kbd> 或 <kbd>←</kbd><kbd>→</kbd> 移八度、<kbd>↑</kbd><kbd>↓</kbd> 或 <kbd>C</kbd><kbd>V</kbd> 移调（<kbd>0</kbd> 归零）、<kbd>Space</kbd> 延音踏板</span>
+    </footer>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="piano.js"></script>
+</body>
+</html>
