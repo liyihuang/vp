@@ -523,17 +523,9 @@
     renderKeyboard();
   });
 
-  // Transpose steps land the tonic on natural notes only (C D E F G A B),
-  // i.e. "up one note" = next white key; E->F and B->C are one semitone.
-  const TRANSPOSE_STOPS = [-12, -10, -8, -7, -5, -3, -1, 0, 2, 4, 5, 7, 9, 11, 12];
-
+  // Transpose steps by one semitone (-12 .. +12).
   function stepTranspose(dir) {
-    const t = state.transpose;
-    const next =
-      dir > 0
-        ? TRANSPOSE_STOPS.find((v) => v > t)
-        : [...TRANSPOSE_STOPS].reverse().find((v) => v < t);
-    if (next !== undefined) setTranspose(next);
+    setTranspose(state.transpose + dir);
   }
 
   function setTranspose(val) {
