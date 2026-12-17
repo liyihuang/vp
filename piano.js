@@ -74,6 +74,8 @@
     transpose: 0, // -12 .. +12
     rangeMode: "3", // "2" | "3" | "4" | "5" | "full"
     startOctave: 3, // C3
+    bpm: 120,
+    beatsPerMeasure: 4,
     activeMidis: new Set(), // visual pressed keys (base midi before transpose)
     pointerMap: new Map(), // pointerId -> midi
     kbPressedCodes: new Map(), // code -> midi
@@ -99,6 +101,16 @@
   const elOctaveVal = document.getElementById("octave-value");
   const sliderVolume = document.getElementById("volume-slider");
 
+  const btnMetronome = document.getElementById("btn-metronome");
+  const btnBpmDown = document.getElementById("btn-bpm-down");
+  const btnBpmUp = document.getElementById("btn-bpm-up");
+  const inputBpm = document.getElementById("bpm-input");
+  const sliderBpm = document.getElementById("bpm-slider");
+  const selectTimeSig = document.getElementById("select-timesig");
+  const btnTapTempo = document.getElementById("btn-tap-tempo");
+  const sliderMetroVolume = document.getElementById("metro-volume-slider");
+  const elBeatIndicators = document.getElementById("beat-indicators");
+
   // Maps midi -> DOM element
   const keyElements = new Map();
   const miniElements = new Map();
@@ -109,6 +121,67 @@
     elAudioStatus.classList.remove("status-ready", "status-synth");
     elAudioStatus.classList.add(status === "ready" ? "status-ready" : "status-synth");
   });
+
+  // ==================== Metronome ====================
+  let beatDotEls = [];
+  let singleDotPulseTimer = null;
+
+  function renderBeatIndicators() {
+    elBeatIndicators.innerHTML = "";
+    beatDotEls = [];
+    const count = state.beatsPerMeasure > 0 ? state.beatsPerMeasure : 1;
+    for (let i = 0; i < count; i++) {
+      const dot = document.createElement("span");
+      dot.className = "beat-dot";
+      if (state.beatsPerMeasure > 0 && i === 0) {
+        dot.classList.add("beat-accent");
+      } else if (state.beatsPerMeasure === 6 && i === 3) {
+        dot.classList.add("beat-sub-accent");
+      }
+      elBeatIndicators.appendChild(dot);
+      beatDotEls.push(dot);
+    }
+  }
+
+  function handleMetronomeBeat(beatIndex) {
+    if (singleDotPulseTimer !== null) {
+      clearTimeout(singleDotPulseTimer);
+      singleDotPulseTimer = null;
+    }
+
+    beatDotEls.forEach((dot) => dot.classList.remove("active"));
+    if (beatIndex < 0) return;
+
+    const targetIdx = state.beatsPerMeasure > 0 ? beatIndex : 0;
+    const dot = beatDotEls[targetIdx];
+    if (!dot) return;
+
+    dot.classList.add("active");
+    if (state.beatsPerMeasure === 0) {
+      const pulseMs = Math.min(120, Math.floor((60000 / state.bpm) * 0.45));
+      singleDotPulseTimer = setTimeout(() => {
+        dot.classList.remove("active");
+        singleDotPulseTimer = null;
+      }, pulseMs);
+    }
+  }
+
+  const metronome = new window.Metronome(audio, handleMetronomeBeat);
+
+  function setBpm(val) {
+    const clamped = Math.max(40, Math.min(240, Math.round(val)));
+    state.bpm = clamped;
+    metronome.setBpm(clamped);
+    inputBpm.value = String(clamped);
+    sliderBpm.value = String(clamped);
+  }
+
+  function toggleMetronome() {
+    const running = metronome.toggle();
+    btnMetronome.classList.toggle("active", running);
+    btnMetronome.setAttribute("aria-pressed", String(running));
+    btnMetronome.innerHTML = `<span class="dot"></span>${running ? "节拍开" : "节拍关"}`;
+  }
 
   // ==================== Visible Range Calculation ====================
   function getVisibleRange() {
@@ -456,6 +529,12 @@
       return;
     }
 
+    if (e.code === "KeyM" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      toggleMetronome();
+      return;
+    }
+
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
 
     const offset = CODE_TO_OFFSET.get(e.code);
@@ -556,6 +635,83 @@
     audio.setVolume(parseInt(sliderVolume.value, 10) / 100);
   });
 
+  // Metronome controls
+  btnMetronome.addEventListener("click", () => {
+    toggleMetronome();
+  });
+
+  btnBpmDown.addEventListener("click", (e) => {
+    setBpm(state.bpm - (e.shiftKey ? 5 : 1));
+  });
+
+  btnBpmUp.addEventListener("click", (e) => {
+    setBpm(state.bpm + (e.shiftKey ? 5 : 1));
+  });
+
+  inputBpm.addEventListener("input", () => {
+    const parsed = parseInt(inputBpm.value, 10);
+    if (!Number.isNaN(parsed) && parsed >= 40 && parsed <= 240) {
+      state.bpm = parsed;
+      metronome.setBpm(parsed);
+      sliderBpm.value = String(parsed);
+    }
+  });
+
+  inputBpm.addEventListener("change", () => {
+    const parsed = parseInt(inputBpm.value, 10);
+    setBpm(Number.isNaN(parsed) ? state.bpm : parsed);
+  });
+
+  inputBpm.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      inputBpm.blur();
+    }
+  });
+
+  sliderBpm.addEventListener("input", () => {
+    setBpm(parseInt(sliderBpm.value, 10));
+  });
+
+  selectTimeSig.addEventListener("change", () => {
+    const beats = parseInt(selectTimeSig.value, 10);
+    state.beatsPerMeasure = beats;
+    metronome.setBeatsPerMeasure(beats);
+    renderBeatIndicators();
+  });
+
+  sliderMetroVolume.addEventListener("input", () => {
+    audio.setMetronomeVolume(parseInt(sliderMetroVolume.value, 10) / 100);
+  });
+
+  let tapTimes = [];
+  let tapFlashTimer = null;
+  btnTapTempo.addEventListener("click", () => {
+    const now = performance.now();
+    if (tapTimes.length > 0 && now - tapTimes[tapTimes.length - 1] > 2000) {
+      tapTimes = [];
+    }
+    tapTimes.push(now);
+    if (tapTimes.length > 6) {
+      tapTimes.shift();
+    }
+    if (tapTimes.length >= 2) {
+      let total = 0;
+      for (let i = 1; i < tapTimes.length; i++) {
+        total += tapTimes[i] - tapTimes[i - 1];
+      }
+      const avgMs = total / (tapTimes.length - 1);
+      if (avgMs > 0) {
+        setBpm(60000 / avgMs);
+      }
+    }
+    btnTapTempo.classList.add("tapped");
+    if (tapFlashTimer !== null) clearTimeout(tapFlashTimer);
+    tapFlashTimer = setTimeout(() => {
+      btnTapTempo.classList.remove("tapped");
+      tapFlashTimer = null;
+    }, 120);
+  });
+
   // Minimap click-to-jump octave
   elMinimap.addEventListener("pointerdown", (e) => {
     if (state.rangeMode === "full") return;
@@ -571,4 +727,5 @@
   // ==================== Init ====================
   renderMinimap();
   renderKeyboard();
+  renderBeatIndicators();
 })();

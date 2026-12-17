@@ -14,6 +14,8 @@ class PianoAudioEngine {
     this.compressor = null;
 
     this.volume = 0.8;
+    this.metronomeVolume = 0.7;
+    this.metronomeGain = null;
     this.soundMode = "grand"; // "grand" | "synth"
     this.sustainToggle = false; // UI sustain switch (default OFF)
     this.pedalHeld = false; // Spacebar or MIDI CC64
@@ -92,6 +94,12 @@ class PianoAudioEngine {
       this.wetGain.connect(reverb);
       reverb.connect(this.compressor);
       this.compressor.connect(this.masterGain);
+
+      // Dry, crisp bus for metronome clicks (bypasses reverb)
+      this.metronomeGain = this.ctx.createGain();
+      this.metronomeGain.gain.value = this.metronomeVolume;
+      this.metronomeGain.connect(this.masterGain);
+
       this.masterGain.connect(this.ctx.destination);
 
       this.loadSamples();
@@ -169,6 +177,44 @@ class PianoAudioEngine {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.015);
     }
+  }
+
+  setMetronomeVolume(v) {
+    this.metronomeVolume = Math.max(0, Math.min(1, v));
+    if (this.metronomeGain && this.ctx) {
+      this.metronomeGain.gain.setTargetAtTime(this.metronomeVolume, this.ctx.currentTime, 0.015);
+    }
+  }
+
+  /**
+   * Schedule a crisp synthesized woodblock/click sound at an exact AudioContext time.
+   * accentLevel: 2 = strong downbeat, 1 = secondary accent (e.g. beat 4 in 6/8), 0 = normal beat
+   */
+  playMetronomeClick(time, accentLevel = 0) {
+    this.ensureContext();
+    const t = Math.max(time, this.ctx.currentTime);
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    const startFreq = accentLevel === 2 ? 1480 : accentLevel === 1 ? 1120 : 920;
+    const endFreq = accentLevel === 2 ? 1040 : accentLevel === 1 ? 820 : 680;
+    const peakGain = accentLevel === 2 ? 0.9 : accentLevel === 1 ? 0.65 : 0.5;
+    const decaySec = accentLevel === 2 ? 0.045 : 0.035;
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(startFreq, t);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, t + 0.02);
+
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(peakGain, t + 0.0015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + decaySec);
+
+    osc.connect(gain);
+    gain.connect(this.metronomeGain);
+
+    osc.start(t);
+    osc.stop(t + decaySec + 0.015);
   }
 
   setSoundMode(mode) {
@@ -408,4 +454,106 @@ class PianoAudioEngine {
   }
 }
 
+/**
+ * Metronome
+ * Drift-free Web Audio lookahead scheduler synced with UI beat callbacks.
+ */
+class Metronome {
+  constructor(audioEngine, onBeat) {
+    this.audio = audioEngine;
+    this.onBeat = onBeat || (() => {});
+    this.bpm = 120;
+    this.beatsPerMeasure = 4; // 2, 3, 4, 6, or 0 (no accent)
+    this.isRunning = false;
+
+    this.currentBeat = 0;
+    this.nextNoteTime = 0;
+    this.lookaheadMs = 25;
+    this.scheduleAheadSec = 0.1;
+    this.timerId = null;
+    this.visualTimers = new Set();
+  }
+
+  setBpm(bpm) {
+    this.bpm = Math.max(40, Math.min(240, Math.round(bpm)));
+  }
+
+  setBeatsPerMeasure(beats) {
+    this.beatsPerMeasure = beats;
+    if (beats > 0) {
+      this.currentBeat = this.currentBeat % beats;
+    } else {
+      this.currentBeat = 0;
+    }
+  }
+
+  start() {
+    if (this.isRunning) return;
+    this.audio.ensureContext();
+    this.isRunning = true;
+    this.currentBeat = 0;
+    this.nextNoteTime = this.audio.ctx.currentTime + 0.03;
+    this._scheduler();
+    this.timerId = setInterval(() => this._scheduler(), this.lookaheadMs);
+  }
+
+  stop() {
+    if (!this.isRunning) return;
+    this.isRunning = false;
+    if (this.timerId !== null) {
+      clearInterval(this.timerId);
+      this.timerId = null;
+    }
+    for (const id of this.visualTimers) {
+      clearTimeout(id);
+    }
+    this.visualTimers.clear();
+    this.currentBeat = 0;
+    this.onBeat(-1, 0);
+  }
+
+  toggle() {
+    if (this.isRunning) {
+      this.stop();
+    } else {
+      this.start();
+    }
+    return this.isRunning;
+  }
+
+  _getAccentLevel(beatIndex) {
+    if (this.beatsPerMeasure === 0) return 0;
+    if (beatIndex === 0) return 2;
+    if (this.beatsPerMeasure === 6 && beatIndex === 3) return 1;
+    return 0;
+  }
+
+  _scheduler() {
+    if (!this.isRunning || !this.audio.ctx) return;
+    const now = this.audio.ctx.currentTime;
+    while (this.nextNoteTime < now + this.scheduleAheadSec) {
+      const beatIndex = this.currentBeat;
+      const accentLevel = this._getAccentLevel(beatIndex);
+      const scheduledTime = this.nextNoteTime;
+
+      this.audio.playMetronomeClick(scheduledTime, accentLevel);
+
+      const delayMs = Math.max(0, (scheduledTime - now) * 1000);
+      const tid = setTimeout(() => {
+        this.visualTimers.delete(tid);
+        if (this.isRunning) {
+          this.onBeat(beatIndex, accentLevel);
+        }
+      }, delayMs);
+      this.visualTimers.add(tid);
+
+      const secondsPerBeat = 60.0 / this.bpm;
+      this.nextNoteTime += secondsPerBeat;
+      const cycle = this.beatsPerMeasure > 0 ? this.beatsPerMeasure : 1;
+      this.currentBeat = (this.currentBeat + 1) % cycle;
+    }
+  }
+}
+
 window.PianoAudioEngine = PianoAudioEngine;
+window.Metronome = Metronome;

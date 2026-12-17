@@ -101,6 +101,56 @@
       </div>
     </section>
 
+    <!-- Metronome Bar -->
+    <section class="toolbar metronome-bar" aria-label="节拍器">
+      <div class="control-group">
+        <span class="control-label">节拍器 (M)</span>
+        <button type="button" id="btn-metronome" class="toggle-btn" aria-pressed="false">
+          <span class="dot"></span>节拍关
+        </button>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">速度 BPM</span>
+        <div class="stepper">
+          <button type="button" id="btn-bpm-down" class="step-btn" title="减慢 1 BPM（按住 Shift 减 5）">−</button>
+          <input
+            type="number"
+            id="bpm-input"
+            class="bpm-input"
+            min="40"
+            max="240"
+            value="120"
+            aria-label="节拍速度 BPM"
+          />
+          <button type="button" id="btn-bpm-up" class="step-btn" title="加快 1 BPM（按住 Shift 加 5）">+</button>
+        </div>
+        <input type="range" id="bpm-slider" class="compact-slider" min="40" max="240" value="120" aria-label="速度滑块" />
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">拍号</span>
+        <select id="select-timesig" class="select-input" aria-label="选择拍号">
+          <option value="2">2/4</option>
+          <option value="3">3/4</option>
+          <option value="4" selected>4/4</option>
+          <option value="6">6/8</option>
+          <option value="0">无重音</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <button type="button" id="btn-tap-tempo" class="action-btn" title="按节奏连续点击以测定速度">测速</button>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">节拍音量</span>
+        <input type="range" id="metro-volume-slider" class="compact-slider" min="0" max="100" value="70" aria-label="节拍器音量" />
+      </div>
+
+      <div id="beat-indicators" class="beat-indicators" aria-label="节拍指示灯"></div>
+    </section>
+
     <!-- Mini 88-Key Overview Navigator -->
     <section class="minimap-wrap" aria-label="88键全局导航条">
       <div id="minimap" class="minimap">
@@ -123,7 +173,7 @@
 
     <!-- Subtle Footer Hint -->
     <footer class="footer">
-      <span>支持鼠标点击/滑奏、触屏多点触控、键盘（<kbd>A</kbd>-<kbd>'</kbd> 白键 / <kbd>W E T Y U O P</kbd> 黑键）、<kbd>Z</kbd><kbd>X</kbd> 或 <kbd>←</kbd><kbd>→</kbd> 移八度、<kbd>↑</kbd><kbd>↓</kbd> 或 <kbd>C</kbd><kbd>V</kbd> 移调（<kbd>0</kbd> 归零）、<kbd>Space</kbd> 延音踏板</span>
+      <span>支持鼠标点击/滑奏、触屏多点触控、键盘（<kbd>A</kbd>-<kbd>'</kbd> 白键 / <kbd>W E T Y U O P</kbd> 黑键）、<kbd>Z</kbd><kbd>X</kbd> 或 <kbd>←</kbd><kbd>→</kbd> 移八度、<kbd>↑</kbd><kbd>↓</kbd> 或 <kbd>C</kbd><kbd>V</kbd> 移调（<kbd>0</kbd> 归零）、<kbd>Space</kbd> 延音踏板、<kbd>M</kbd> 节拍器</span>
     </footer>
   </div>
 
