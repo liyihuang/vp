@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>每日练声</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f4ee;color:#193a38;font:15px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 190px}
+h1{font-size:24px;margin:0}
+h2{font-size:15px;color:#667c79;margin:24px 0 8px}
+.muted{color:#667c79;font-size:13px}
+.item{background:#fffefa;border:1px solid #d8e1d7;border-radius:12px;margin-bottom:8px}
+.item.current{border-color:#176c60;box-shadow:0 0 0 2px #176c6033}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.row b{flex:1}
+input[type=checkbox]{width:20px;height:20px;accent-color:#176c60}
+button{font:inherit;color:inherit;background:#fffefa;border:1px solid #d8e1d7;border-radius:9px;padding:7px 12px;cursor:pointer}
+button.play{background:#176c60;border-color:#176c60;color:#fff;min-width:64px}
+.score{display:none;padding:4px 12px 12px;border-top:1px solid #d8e1d7}
+.current .score{display:block}
+.line{display:flex;flex-wrap:wrap;row-gap:4px;font:600 19px/1 ui-monospace,Menlo,monospace;margin-top:10px}
+.bar{display:flex;padding:0 8px;border-right:1px solid #9db0ac}
+.n{position:relative;width:21px;text-align:center;padding:9px 0}
+.n.hi::before,.n.lo::after{content:"";position:absolute;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+.n.hi::before{top:2px}.n.lo::after{bottom:2px}
+.player{position:fixed;left:0;right:0;bottom:0;background:#fffefa;border-top:1px solid #d8e1d7;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.player>div{max-width:688px;margin:auto}
+audio{width:100%}
+.tool b{flex:0 0 72px}
+.tool .grow{flex:1}
+.time{font:600 24px/1 ui-monospace,Menlo,monospace;text-align:right}
+#bpm{width:72px;font:inherit;color:inherit;padding:7px;border:1px solid #d8e1d7;border-radius:9px}
+.opts{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>每日练声</h1>
+  <p class="muted" id="summary"></p>
+  <h2>气息</h2>
+  <div class="item tool"><div class="row">
+    <b>鼓机</b>
+    <button id="slower">−</button><input type="number" id="bpm" min="40" max="220" value="90" aria-label="BPM"><button id="faster">+</button>
+    <span class="grow muted">BPM</span>
+    <button class="play" id="drum">开始</button>
+  </div></div>
+  <div id="timers"></div>
+  <div id="list"></div>
+</main>
+<div class="player"><div>
+  <div id="now" class="muted">点“播放”开始</div>
+  <audio id="audio" controls preload="none"></audio>
+  <div class="opts">
+    <label><input type="checkbox" id="auto" checked> 自动下一条</label>
+    <label><input type="checkbox" id="loop"> 单条循环</label>
+  </div>
+</div></div>
+<script>
+// 记号：' 高八度，, 低八度，| 小节线，/ 换行
+const groups = [
+  ['音阶（C3 → C4 → C3，72 BPM）', [
+    {id:'12321', name:'12321', score:"1 2 3 2 1 |"},
+    {id:'123454321', name:'123454321', score:"1 2 3 4 5 4 3 2 1 |"},
+  ]],
+  ['音程（1 = C，C3，72 BPM，预备四拍）', [
+    {id:'2', name:'二度音程', score:"1 2 2 3|3 4 4 5|5 6 6 7|7 1' 1' -|/1' 7 7 6|6 5 5 4|4 3 3 2|2 1 1 -|"},
+    {id:'3', name:'三度音程', score:"1 3 2 4|3 5 4 6|5 7 6 1'|7 2' 1' -|/2' 7 1' 6|7 5 6 4|5 3 4 2|3 1 2 7,|1 - - -|"},
+    {id:'4', name:'四度音程', score:"1 4|2 5|3 6|4 7|5 1'|6 2'|1' -|2' 6|/1' 5|7 4|6 3|5 2|4 1|3 7,|2 6,|1 5,|1 -|"},
+    {id:'5', name:'五度音程', score:"1 5|2 6|3 7|4 1'|5 2'|6 3'|1' -|3' 6|/2' 5|1' 4|7 3|6 2|5 1|4 7,|3 6,|2 5,|1 -|"},
+    {id:'6', name:'六度音程', score:"1 6|2 7|3 1'|4 2'|5 3'|1' -|3' 5|2' 4|/1' 3|7 2|6 1|5 7,|4 6,|3 5,|1 -|"},
+    {id:'7', name:'七度音程', score:"1 7|2 1'|3 2'|4 3'|1' -|3' 4|2' 3|1' 2|/7 1|6 7,|5 6,|4 5,|1 -|"},
+  ]],
+];
+const $ = id => document.getElementById(id);
+const items = groups.flatMap(g => g[1]);
+const audio = $('audio');
+let current = null;
+
+// 打卡记录：{ "2026-12-19": ["2","3"] }
+let log = {};
+try { log = JSON.parse(localStorage.getItem('practice-log')) || {}; } catch {}
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today = () => log[dayKey(new Date())] || [];
+
+function setDone(id, done) {
+  const set = new Set(today());
+  done ? set.add(id) : set.delete(id);
+  log[dayKey(new Date())] = [...set];
+  try { localStorage.setItem('practice-log', JSON.stringify(log)); } catch {}
+  refresh();
+}
+
+function refresh() {
+  const done = today();
+  items.forEach(it => it.check.checked = done.includes(it.id));
+  // 连续天数：当天有任意一条完成就算；今天还没练不打断
+  const d = new Date();
+  if (!done.length) d.setDate(d.getDate()-1);
+  let streak = 0;
+  while (log[dayKey(d)]?.length) { streak++; d.setDate(d.getDate()-1); }
+  $('summary').textContent = `今天完成 ${done.length} / ${items.length} · 连续练习 ${streak} 天`;
+}
+
+const renderScore = s => s.split('/').map(line =>
+  '<div class="line">' + line.split('|').filter(Boolean).map(bar =>
+    '<div class="bar">' + bar.trim().split(' ').map(t =>
+      `<span class="n${t.endsWith("'")?' hi':t.endsWith(',')?' lo':''}">${t[0]==='-'?'–':t[0]}</span>`
+    ).join('') + '</div>').join('') + '</div>').join('');
+
+const src = it => it.id.length > 1 ? `audio/scale-${it.id}-72.mp3` : `audio/interval-${it.id}.mp3`;
+
+function load(it) {
+  current = it;
+  items.forEach(x => {
+    x.el.classList.toggle('current', x === it);
+    x.button.textContent = '播放';
+  });
+  audio.src = src(it);
+  $('now').textContent = it.name;
+}
+function play(it) {
+  if (current !== it) load(it);
+  else if (!audio.paused) return audio.pause();
+  audio.play().catch(() => {});
+}
+
+for (const [title, list] of groups) {
+  $('list').insertAdjacentHTML('beforeend', `<h2>${title}</h2>`);
+  for (const it of list) {
+    const el = it.el = document.createElement('div');
+    el.className = 'item';
+    el.innerHTML = `<div class="row"><input type="checkbox" aria-label="完成 ${it.name}"><b>${it.name}</b><button class="play">播放</button></div><div class="score">${renderScore(it.score)}</div>`;
+    it.check = el.querySelector('input');
+    it.button = el.querySelector('button');
+    it.check.onchange = () => setDone(it.id, it.check.checked);
+    it.button.onclick = () => play(it);
+    $('list').append(el);
+  }
+}
+
+audio.onplay = () => current.button.textContent = '暂停';
+audio.onpause = () => current.button.textContent = '播放';
+audio.onerror = () => $('now').textContent = '音频加载失败：' + audio.getAttribute('src');
+audio.onended = () => {
+  setDone(current.id, true);
+  const next = items[items.indexOf(current)+1];
+  if ($('auto').checked && next) { play(next); next.el.scrollIntoView({behavior:'smooth', block:'center'}); }
+};
+$('loop').onchange = () => {
+  audio.loop = $('loop').checked;
+};
+// 单条循环时不会触发 ended，接近结尾时记为完成
+audio.ontimeupdate = () => {
+  if (audio.loop && audio.duration - audio.currentTime < 1 && !today().includes(current.id)) setDone(current.id, true);
+};
+document.addEventListener('visibilitychange', refresh);
+
+// 鼓机：4/4 基本节奏。动 打 动动 打。底鼓在 1、3、3 拍后半，军鼓在 2、4 拍，踩镲八分音符
+let ctx, noise, drumTimer, nextTime, step;
+const bpm = () => Math.min(220, Math.max(40, Number($('bpm').value) || 90));
+function env(t, vol, len) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + len);
+  g.connect(ctx.destination);
+  return g;
+}
+function tone(t, type, from, to, vol, len) {
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + len);
+  o.connect(env(t, vol, len));
+  o.start(t); o.stop(t + len);
+}
+function hiss(t, cutoff, vol, len) {
+  const n = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+  n.buffer = noise;
+  f.type = 'highpass'; f.frequency.value = cutoff;
+  n.connect(f).connect(env(t, vol, len));
+  n.start(t); n.stop(t + len);
+}
+function hit(t, i) {
+  if (i === 0 || i === 4 || i === 5) tone(t, 'sine', 150, 45, 1, .25);
+  if (i % 4 === 2) { hiss(t, 1500, .6, .18); tone(t, 'triangle', 200, 120, .4, .1); }
+  hiss(t, 7000, i % 2 ? .12 : .25, .05);
+}
+function schedule() {
+  while (nextTime < ctx.currentTime + .15) {
+    hit(nextTime, step % 8);
+    nextTime += 30 / bpm();
+    step++;
+  }
+}
+$('drum').onclick = () => {
+  if (drumTimer) {
+    clearInterval(drumTimer); drumTimer = null;
+    ctx.close(); ctx = null;
+  } else {
+    try { navigator.audioSession.type = 'playback'; } catch {}
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    ctx.resume();
+    noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    nextTime = ctx.currentTime + .05; step = 0;
+    drumTimer = setInterval(schedule, 25);
+  }
+  $('drum').textContent = drumTimer ? '停止' : '开始';
+};
+$('slower').onclick = () => $('bpm').value = bpm() - 5;
+$('faster').onclick = () => $('bpm').value = bpm() + 5;
+$('bpm').onchange = () => $('bpm').value = bpm();
+
+// 计时：记录今天最长的一次
+let best = {};
+try { best = JSON.parse(localStorage.getItem('practice-best')) || {}; } catch {}
+for (const [id, name] of [['timer', '计时']]) {
+  $('timers').insertAdjacentHTML('beforeend', `<div class="item tool"><div class="row"><b>${name}</b><span class="grow muted"></span><span class="time">0.0s</span><button class="play">开始</button></div></div>`);
+  const el = $('timers').lastElementChild;
+  const [hint, time, button] = [el.querySelector('.muted'), el.querySelector('.time'), el.querySelector('button')];
+  const key = () => `${dayKey(new Date())} ${id}`;
+  const showBest = () => hint.textContent = best[key()] ? `今天最长 ${best[key()].toFixed(1)}s` : '';
+  let start = 0, tick;
+  button.onclick = () => {
+    if (start) {
+      const sec = (performance.now() - start) / 1000;
+      clearInterval(tick); start = 0;
+      time.textContent = sec.toFixed(1) + 's';
+      button.textContent = '开始';
+      if (sec > (best[key()] || 0)) best[key()] = sec;
+      try { localStorage.setItem('practice-best', JSON.stringify(best)); } catch {}
+      showBest();
+    } else {
+      start = performance.now();
+      button.textContent = '停止';
+      tick = setInterval(() => time.textContent = ((performance.now() - start) / 1000).toFixed(1) + 's', 100);
+    }
+  };
+  showBest();
+}
+refresh();
+</script>
+</body>
+</html>
