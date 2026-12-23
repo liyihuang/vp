@@ -110,6 +110,54 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   #tb-left{min-width:auto}
   #tb-right{min-width:74px}
 }
+
+/* 手机：竖屏（窄）和横屏（矮） */
+@media(max-width:680px),(max-height:500px){
+  button,label.opt,select{touch-action:manipulation}
+  #top{gap:6px 8px;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left))}
+  .brand,#tip{display:none}
+  #tabs{order:-1;flex:0 0 100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #tabs::-webkit-scrollbar,#overview::-webkit-scrollbar{display:none}
+  .tab{flex:none;min-height:36px;padding:6px 12px}
+  .tab-sep{flex:none}
+  #bpm-box{min-height:36px;padding:0 2px}
+  #bpm-box button{width:32px;height:34px;font-size:18px}
+  #bpm-val{min-width:50px}
+  .opt{min-height:36px}
+  .opt input{width:18px;height:18px}
+  #jp-sel{flex:1 1 110px;min-width:0;max-width:none;height:36px;font-size:16px} /* 小于16px时 iOS 会自动放大页面 */
+  #overview{flex-wrap:nowrap;scrollbar-width:none;padding:4px max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left))}
+  #overview>*{flex:none}
+  #overview .ov-lbl:not(:only-child){display:none}
+  #overview .ov-lbl:only-child{flex:1;white-space:normal;line-height:1.4}
+  .ov-n{min-height:30px}
+  #stage{margin:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  #meter{top:6px;width:196px;padding:5px 10px 6px}
+  #nm{font-size:17px;min-width:0;line-height:20px}
+  #tgt{font-size:12px}
+  #bar{margin-top:4px}
+  #sc{font-size:10px}
+  #badge{top:auto;bottom:8px;right:8px;font-size:11px;padding:3px 8px}
+  #cmp{left:8px;bottom:36px;max-width:calc(100% - 16px)}
+  #tb{height:calc(58px + env(safe-area-inset-bottom));padding:0 max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left))}
+  #start{position:fixed;justify-content:safe center;overflow-y:auto}
+}
+/* 横屏：一行顶栏，把高度留给卷帘 */
+@media(max-height:500px){
+  #top{flex-wrap:nowrap;padding-top:4px;padding-bottom:4px}
+  #tabs{flex:1 1 0}
+  #top>label,#bpm-box{flex:none}
+  #jp-sel{flex:0 1 150px}
+  #overview{padding-top:2px;padding-bottom:2px}
+  .ov-n{min-height:26px}
+  #tb{height:calc(46px + env(safe-area-inset-bottom))}
+  #tb button{width:40px;height:40px}
+  #pp{width:42px!important;height:42px!important}
+  #start{gap:8px;padding:12px}
+  #start h2{font-size:18px}
+  #start p{font-size:12px;line-height:1.45;max-width:640px}
+  #go,#nomic{padding:9px 20px}
+}
 </style>
 </head>
 <body>
@@ -858,6 +906,13 @@ function clearOverviewMarks() {
   }
 }
 
+// 手机上顶栏和简谱条是单行横向滚动，让当前项保持在中间
+function scrollToCenter(row, el) {
+  if (row.scrollWidth <= row.clientWidth) return;
+  const a = row.getBoundingClientRect(), b = el.getBoundingClientRect();
+  row.scrollLeft += b.left + b.width / 2 - (a.left + a.width / 2);
+}
+
 function updateOverviewState(active) {
   if (active === lastActiveNote) return;
   if (lastActiveNote && lastActiveNote.ovEl) {
@@ -874,6 +929,7 @@ function updateOverviewState(active) {
   if (active && active.ovEl) {
     active.ovEl.classList.remove('past', 'ok', 'off');
     active.ovEl.classList.add('active');
+    scrollToCenter($('overview'), active.ovEl);
   }
   lastActiveNote = active;
 }
@@ -917,7 +973,10 @@ function selectExercise(i, autoPlay = false) {
   exIdx = i;
   const ex = EXERCISES[i];
   parsed = parseExercise(ex);
-  [...$('tabs').querySelectorAll('.tab')].forEach((el, k) => el.classList.toggle('active', k === i));
+  [...$('tabs').querySelectorAll('.tab')].forEach((el, k) => {
+    el.classList.toggle('active', k === i);
+    if (k === i) scrollToCenter($('tabs'), el);
+  });
 
   // 自动适配音域，把所有目标音框舒适放进画面
   const range = parsed.maxMidi - parsed.minMidi + 1;
