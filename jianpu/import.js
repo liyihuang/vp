@@ -9,6 +9,7 @@ const ScoreImport = (() => {
   const name = m => NAMES[mod12(m)] + (Math.floor(m / 12) - 1);
 
   const loaded = {};
+  const BASE = document.currentScript?.src || location.href; // 别的页面（interval）也能引用本文件
   const script = src => loaded[src] ??= new Promise((ok, fail) => {
     const s = document.createElement('script');
     s.src = src; s.onload = ok;
@@ -91,7 +92,7 @@ const ScoreImport = (() => {
   }
 
   async function readScore(bytes) {
-    await script('vendor/alphatab/alphaTab.min.js');
+    await script(new URL('vendor/alphatab/alphaTab.min.js', BASE).href);
     const settings = new alphaTab.Settings();
     const data = await exposeTempos(bytes);
     let score;

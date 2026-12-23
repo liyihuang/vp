@@ -189,6 +189,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 
 <audio id="audio" preload="auto"></audio>
 
+<script src="../jianpu/import.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -540,20 +541,25 @@ function parseJianpuSong(song) {
   const notes = [];
   const barBeats = [];
   const sections = [];
+  const beatLines = [];
   let beat = 0;
   let lastNote = null;
   for (let bi = 0; bi < (song.bars || []).length; bi++) {
     const bar = song.bars[bi];
+    // 中途变速：时间轴按全曲速度计，变速小节的拍子按比例拉长或缩短
+    const stretch = (song.bpm || 1) / (bar.bpm || song.bpm || 1);
+    const length = (bar.notes || []).reduce((sum, n) => sum + (Number(n.beats) || 0), 0);
+    for (let i = 0; i < length - 0.01; i++) beatLines.push(beat + i * stretch);
     barBeats.push(beat);
     if (bar.section) sections.push({ label: bar.section, beat, barIdx: bi });
     for (const n of (bar.notes || [])) {
       const deg = Number(n.degree || 0);
       const oct = Number(n.octave || 0);
       const acc = Number(n.accidental || 0);
-      const beats = Number(n.beats || 0);
+      const beats = Number(n.beats || 0) * stretch;
       if (beats <= 0) continue;
       if (deg > 0) {
-        const midi = root + DEG_SEMI[deg] + oct * 12 + acc;
+        const midi = root + (bar.shift || 0) + DEG_SEMI[deg] + oct * 12 + acc;
         if (n.tieEnd && lastNote && lastNote.midi === midi && lastNote.tieStart) {
           lastNote.endBeat = beat + beats;
           lastNote.end = lastNote.endBeat * BEAT;
@@ -585,6 +591,7 @@ function parseJianpuSong(song) {
   return {
     notes,
     barBeats,
+    beatLines: [...beatLines, beat],
     sections,
     totalBeats: beat,
     duration: beat * BEAT,
@@ -593,26 +600,27 @@ function parseJianpuSong(song) {
   };
 }
 
-let jpRawPiano = null, jpBuffers = null, jpLoading = null, jpSources = [];
+// 钢琴采样与 /jianpu/ 共用：每隔小三度一个音
+const jpBuffers = {};
+let jpSources = [];
+const jpSampleFor = m => 21 + 3 * Math.max(0, Math.min(29, Math.round((m - 21) / 3)));
 async function ensureJpPiano() {
-  if (jpBuffers) return jpBuffers;
-  if (!jpRawPiano) return null;
   const c = getAC();
   await c.resume();
-  jpLoading = jpLoading || Promise.all(
-    Object.entries(jpRawPiano).map(async ([k, v]) => [
-      +k,
-      await c.decodeAudioData(Uint8Array.from(atob(v), ch => ch.charCodeAt(0)).buffer),
-    ])
-  ).then(arr => Object.fromEntries(arr));
-  try { jpBuffers = await jpLoading; } catch (e) { jpLoading = null; return null; }
-  return jpBuffers;
+  const keys = new Set((parsed?.notes || []).map(n => jpSampleFor(n.midi)));
+  await Promise.all([...keys].filter(k => !jpBuffers[k]).map(async k => {
+    const name = ['C', 'Ds', 'Fs', 'A'][k % 12 / 3] + (Math.floor(k / 12) - 1);
+    try {
+      const res = await fetch(`../piano/samples/${name}.mp3`);
+      if (res.ok) jpBuffers[k] = await c.decodeAudioData(await res.arrayBuffer());
+    } catch {}
+  }));
 }
 
 function playJpTone(midi, when, durSec) {
-  if (!jpBuffers) return;
-  const c = getAC();
   const keys = Object.keys(jpBuffers).map(Number);
+  if (!keys.length) return;
+  const c = getAC();
   const nearest = keys.reduce((a, b) => Math.abs(b - midi) < Math.abs(a - midi) ? b : a);
   const src = c.createBufferSource();
   const g = c.createGain();
@@ -662,24 +670,17 @@ async function startJpAudio() {
   jpPlayTimer = setInterval(sched, 40);
 }
 
+// 曲库（与 /jianpu/ 同一份）+ 本浏览器里自己导入过的曲谱
 async function loadJianpuLibrary() {
   const list = [];
   try {
-    const res = await fetch('../jianpu/index.html');
-    const txt = await res.text();
-    const m = txt.match(/DEMO=(\{.*?\}),\w+/);
-    if (m) list.push(JSON.parse(m[1]));
-    const pm = txt.match(/PIANO=(\{.*?\});/);
-    if (pm) jpRawPiano = JSON.parse(pm[1]);
+    const res = await fetch('../jianpu/songs/index.json', { cache: 'no-cache' });
+    if (res.ok) list.push(...await res.json());
   } catch {}
   try {
     const saved = JSON.parse(localStorage.getItem('sight-read-songs-v1') || 'null');
-    if (Array.isArray(saved)) {
-      for (const s of saved) if (s?.title && Array.isArray(s.bars)) list.push(s);
-    } else if (saved && typeof saved === 'object') {
-      for (const [k, s] of Object.entries(saved)) {
-        if (k !== 'demo' && s?.title && Array.isArray(s.bars)) list.push(s);
-      }
+    for (const [k, s] of Object.entries(saved || {})) {
+      if (k !== 'demo' && s?.title && Array.isArray(s.bars)) list.push(s);
     }
   } catch {}
   jpSongs = list;
@@ -691,6 +692,16 @@ async function loadJianpuLibrary() {
     opt.textContent = `简谱：${s.title}`;
     sel.append(opt);
   });
+}
+
+// 曲库里的歌到选中时才读谱
+async function readLibrarySong(entry) {
+  if (entry.bars) return;
+  const res = await fetch('../jianpu/songs/' + entry.file, { cache: 'no-cache' });
+  if (!res.ok) throw Error('曲库文件读取失败（' + res.status + '）');
+  const read = await ScoreImport.readScore(new Uint8Array(await res.arrayBuffer()));
+  const { data } = ScoreImport.fromPart(read, read.best);
+  Object.assign(entry, data, { title: entry.title });
 }
 loadJianpuLibrary();
 
@@ -729,7 +740,16 @@ function applyJpSelection(val) {
   updateClock();
   updateBadge();
 }
-$('jp-sel').onchange = e => applyJpSelection(e.target.value);
+$('jp-sel').onchange = async e => {
+  const val = e.target.value, entry = jpSongs[Number(val)];
+  if (val !== '' && entry) {
+    $('tgt').textContent = '正在读谱…';
+    try { await readLibrarySong(entry); }
+    catch (err) { alert('打不开：' + err.message); e.target.value = ''; }
+    if (e.target.value !== val && e.target.value !== '') return; // 期间又换了别的歌
+  }
+  applyJpSelection(e.target.value);
+};
 // 来自 /jianpu/ 等同源页面的实时目标音联动（BroadcastChannel）
 let remotePlaying = false, remoteMidi = null, remoteTitle = '', remoteLastAt = 0;
 let remoteHist = [], liveRemoteHist = [];
@@ -1371,7 +1391,8 @@ function draw() {
   x.clip();
 
   // 小节线与拍线
-  for (let b = 0; b <= parsed.totalBeats; b++) {
+  const gridBeats = parsed.beatLines || Array.from({ length: Math.floor(parsed.totalBeats) + 1 }, (_, i) => i);
+  for (const b of gridBeats) {
     const t = b * BEAT;
     const px = X(t);
     if (px < kw - 4 || px > w + 4) continue;
