@@ -32,7 +32,7 @@ class PianoAudioEngine {
     this.heldNotes = new Set();
 
     // Sparse Salamander Grand Piano sample map (30 samples cover all 88 keys cleanly)
-    this.sampleBaseUrl = "https://tonejs.github.io/audio/salamander/";
+    this.sampleBaseUrl = "samples/"; // see samples/README.md
     this.sampleDefs = [
       { midi: 21, file: "A0.mp3" },
       { midi: 24, file: "C1.mp3" },
