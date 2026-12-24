@@ -1541,7 +1541,7 @@ function draw() {
     x.strokeStyle = stroke;
     x.stroke();
 
-    // 在音块内直接画简谱数字（含高低八度点）及歌词
+    // 在音块内直接画简谱数字（含高低八度点）
     if (bw > 18) {
       const tx = x0 + Math.min(20, bw / 2);
       const ty = Y(n.midi);
@@ -1557,11 +1557,6 @@ function draw() {
         x.fill();
       }
       x.textAlign = 'left';
-      if (n.lyric && bw > 40) {
-        x.font = `500 ${Math.round(Math.min(14, Math.max(11, bh * 0.5)))}px system-ui,-apple-system,"PingFang SC",sans-serif`;
-        x.fillStyle = isPast ? '#d8f3ec88' : '#e8fff9';
-        x.fillText(n.lyric, tx + 11, ty + 0.5);
-      }
     }
   }
 
