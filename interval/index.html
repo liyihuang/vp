@@ -941,7 +941,7 @@ audio.webkitPreservesPitch = true;
 const getAC = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
 
 function applyBpm(next) {
-  curBpm = Math.max(36, Math.min(96, Math.round(next)));
+  curBpm = Math.max(36, Math.min(180, Math.round(next)));
   $('bpm-val').textContent = `${curBpm} BPM`;
   const r = rate();
   audio.playbackRate = r;
