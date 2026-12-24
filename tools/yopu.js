@@ -39,7 +39,12 @@
       if (t.cls.includes('lyrics')) ids.has(t.cls.split(' ')[0]) && (lyrics[t.cls.split(' ')[0]] ??= []).push(t);
       else if (/^(\d\.)+$/.test(t.s)) marks.push({ x: t.x, ending: t.s.match(/\d/g).map(Number) });
       else if (t.s === '(' || t.s === ')') mine(t.y) && marks.push({ x: t.x, paren: t.s });
-      else if (t.s.startsWith('1=')) mine(t.y + 20 * k) && marks.push({ x: t.x, key: t.s.slice(2).replace('♯', '#').replace('♭', 'b') });
+      else if (t.s.startsWith('1=')) {
+        // 调号的升降号有时是文字后面单独画的图形
+        const drawn = /chord-acc-(flat|sharp)/.exec(t.e.nextElementSibling?.getAttribute('class') || '')?.[1];
+        const key = t.s.slice(2).replace('♯', '#').replace('♭', 'b') + (drawn === 'flat' ? 'b' : drawn === 'sharp' ? '#' : '');
+        mine(t.y + 20 * k) && marks.push({ x: t.x, key });
+      }
       else if (t.cls.includes('section')) marks.push({ x: t.x, section: t.s });
     }
     // 拍号：不属于音符的两个数字上下叠放
@@ -268,9 +273,15 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   function toMusicXML(song, { instrumental = false, octave = 0 } = {}) {
-    let out = `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${esc(song.title)}</work-title></work><part-list><score-part id="P1"><part-name>人声</part-name></score-part></part-list><part id="P1">`;
+    let out = `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${esc(song.title)}</work-title></work><part-list><score-part id="P1"><part-name>人声</part-name></score-part>`;
+    // 整小节没人唱、但有伴奏音的小节（前奏、间奏、尾声），另放一个钢琴声部
+    const solo = bar => !instrumental && bar.events.some(n => n.d) && bar.events.every(n => !n.d || n.instrumental);
+    const piano = song.bars.some(solo);
+    out += `${piano ? '<score-part id="P2"><part-name>钢琴</part-name></score-part>' : ''}</part-list>`;
     const basePc = pitchClass(song.bars[0].fifths);
+    const write = (id, backing) => {
     let fifths = null, meter = '', tied = false, open = false;
+    out += `<part id="${id}">`;
     // 简谱八度点以中央 C 所在八度为基准；男声音域用八度谱号标记，切换八度时点数不变
     const clefShift = Math.floor((song.tonic + 12 * octave) / 12) - 5;
     song.bars.forEach((bar, i) => {
@@ -286,14 +297,15 @@
       const tonic = song.tonic + ((pitchClass(fifths) - basePc + 18) % 12) - 6 + 12 * octave;
       // 不唱的音连成一段时合并成一个休止，避免伴奏的细碎时值
       const merged = [];
-      for (const n of bar.events) {
-        const silent = !n.d || (n.instrumental && !instrumental), prev = merged.at(-1);
+      const play = backing ? solo(bar) : instrumental;
+      for (const n of backing && !play ? bar.events.map(n => ({ ...n, d: 0 })) : bar.events) {
+        const silent = !n.d || (n.instrumental && !play), prev = merged.at(-1);
         if (silent && prev?.run) { prev.run.push(n); prev.dur += n.dur; }
         else merged.push(silent ? { ...n, d: 0, triplet: false, run: [n] } : n);
       }
       const events = merged.flatMap(n => n.run && (n.run.length === 1 || Math.abs(n.dur / 3 - Math.round(n.dur / 3)) > .01) ? n.run : [n]);
       for (const n of events) {
-        const rest = !n.d || (n.instrumental && !instrumental);
+        const rest = !n.d || (n.instrumental && !play);
         let real = Math.round(n.triplet ? n.dur * 1.5 : n.dur);
         const pieces = [];
         while (real >= 3) { const t = TYPES.find(t => t[0] <= real); pieces.push(t); real -= t[0]; }
@@ -322,7 +334,11 @@
       }
       out += '</measure>';
     });
-    return out + '</part></score-partwise>';
+    out += '</part>';
+    };
+    write('P1', false);
+    if (piano) write('P2', true);
+    return out + '</score-partwise>';
   }
 
   window.Yopu = { parse, toMusicXML };

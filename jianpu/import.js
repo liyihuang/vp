@@ -129,6 +129,16 @@ const ScoreImport = (() => {
     if (staff.bars.some(b => b.voices.filter(v => v.beats.some(x => x.notes.length)).length > 1)) issues.add('同一行谱有多个声部，只取第一个');
 
     const times = i => order.filter(x => x === i).length;
+    // 前奏、间奏等人声整小节休止的地方，记下其他声部（钢琴）的音，只用来播放，不显示也不评分
+    const others = parts.filter((p, n) => n !== index).map(p => p.staff);
+    const held = new Map(); // 还在延音的伴奏音
+    const backingFor = i => others.flatMap(s => s.bars[i].voices.flatMap(v => v.beats.filter(b => !b.graceType).flatMap(b => b.notes.map(note => {
+      const at = b.displayStart / AT / TPB, beats = b.displayDuration / AT / TPB, midi = note.realValue;
+      if (note.isTieDestination && held.has(midi)) { held.get(midi).beats += beats; return null; }
+      const n = { at, beats, pitch: midi - root }; // 相对主音，跟着“1 =”一起移调
+      held.set(midi, n);
+      return n;
+    })))).filter(Boolean);
     let maxPass = 1;
     // 中途变速：按演唱顺序记下每个小节的速度；小节后半段才变的，从下一小节算起
     let tempo = score.tempo;
@@ -176,6 +186,7 @@ const ScoreImport = (() => {
         out.notes.push(n);
       }
       if (!out.notes.length) out.notes = rests(Math.round(meter[0] * 4 / meter[1] * TPB));
+      if (!voice) { const backing = backingFor(i); if (backing.length) out.backing = backing; }
       if (inexact) { out.check = true; issues.add('有本页不支持的连音或极短音符，节奏为近似值'); }
       return out;
     });
