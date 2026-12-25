@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>节拍与计时</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f4ee;color:#193a38;font:15px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:24px;margin:0}
+.muted{color:#667c79;font-size:13px;margin:4px 0 20px}
+.item{background:#fffefa;border:1px solid #d8e1d7;border-radius:12px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px;padding:12px 14px}
+button{font:inherit;color:inherit;background:#fffefa;border:1px solid #d8e1d7;border-radius:9px;padding:7px 12px;cursor:pointer}
+button.play{background:#176c60;border-color:#176c60;color:#fff;min-width:64px}
+.tool b{flex:0 0 64px}
+.tool .grow{flex:1}
+.time{font:600 24px/1 ui-monospace,Menlo,monospace;text-align:right}
+.bpm-input{width:68px;font:inherit;color:inherit;padding:7px;border:1px solid #d8e1d7;border-radius:9px;text-align:center}
+.metro-controls{display:flex;align-items:center;gap:10px;padding:0 14px 14px;flex-wrap:wrap}
+.metro-controls input[type=range]{flex:1;min-width:120px;accent-color:#176c60}
+.metro-beats{display:flex;gap:6px;align-items:center}
+.beat-dot{width:10px;height:10px;border-radius:50%;background:#d8e1d7;transition:transform .08s,background .08s}
+.beat-dot.active{background:#176c60;transform:scale(1.3)}
+.beat-dot.active.accent{background:#c45c26}
+.tool select{font:inherit;color:inherit;background:#fffefa;border:1px solid #d8e1d7;border-radius:9px;padding:6px 8px}
+</style>
+</head>
+<body>
+<main>
+  <h1>节拍与计时</h1>
+  <p class="muted">独立节奏与气息工具（木鱼节拍器、4/4 鼓机、计时器）</p>
+
+  <div class="item tool">
+    <div class="row">
+      <b>节拍器</b>
+      <button id="metro-slower">−</button><input type="number" class="bpm-input" id="metro-bpm" min="30" max="240" value="72" aria-label="节拍器 BPM"><button id="metro-faster">+</button>
+      <span class="grow muted" style="margin:0">BPM</span>
+      <button class="play" id="metro-btn">开始</button>
+    </div>
+    <div class="metro-controls">
+      <input type="range" id="metro-slider" min="30" max="240" value="72" aria-label="调整节拍器 BPM">
+      <select id="metro-beats" aria-label="拍号">
+        <option value="2">2/4</option>
+        <option value="3">3/4</option>
+        <option value="4" selected>4/4</option>
+        <option value="6">6/8</option>
+      </select>
+      <div class="metro-beats" id="metro-dots" aria-label="节拍指示"></div>
+    </div>
+  </div>
+
+  <div class="item tool"><div class="row">
+    <b>鼓机</b>
+    <button id="slower">−</button><input type="number" class="bpm-input" id="bpm" min="40" max="220" value="90" aria-label="鼓机 BPM"><button id="faster">+</button>
+    <span class="grow muted" style="margin:0">BPM</span>
+    <button class="play" id="drum">开始</button>
+  </div></div>
+
+  <div class="item tool"><div class="row">
+    <b>计时</b>
+    <span class="grow muted" id="timer-best" style="margin:0"></span>
+    <span class="time" id="timer-val">0.0s</span>
+    <button class="play" id="timer-btn">开始</button>
+  </div></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+
+// 节拍器：木鱼敲击音色（恒定音高正弦共鸣 + 带通滤波噪声瞬态）
+let metroCtx, metroNoise, metroTimer, metroNextTime, metroBeat = 0, metroVisualTimers = [];
+const clampMetroBpm = v => Math.min(240, Math.max(30, Math.round(Number(v) || 72)));
+const metroBpm = () => clampMetroBpm($('metro-bpm').value);
+const metroBeatsPerBar = () => Number($('metro-beats').value) || 4;
+
+function setMetroBpm(v) {
+  const val = clampMetroBpm(v);
+  $('metro-bpm').value = val;
+  $('metro-slider').value = val;
+  try { localStorage.setItem('practice-metro-bpm', String(val)); } catch {}
+}
+try { const saved = localStorage.getItem('practice-metro-bpm'); if (saved) setMetroBpm(saved); } catch {}
+
+function renderMetroDots() {
+  const count = metroBeatsPerBar();
+  $('metro-dots').innerHTML = Array.from({length: count}, (_, i) =>
+    `<span class="beat-dot${i === 0 ? ' accent' : ''}"></span>`
+  ).join('');
+}
+renderMetroDots();
+
+function metroClick(t, isAccent) {
+  const f0 = isAccent ? 1050 : 780;
+  const o = metroCtx.createOscillator(), g = metroCtx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f0, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(isAccent ? 0.5 : 0.34, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+  o.connect(g).connect(metroCtx.destination);
+  o.start(t); o.stop(t + 0.05);
+  if (metroNoise) {
+    const n = metroCtx.createBufferSource(), f = metroCtx.createBiquadFilter(), ng = metroCtx.createGain();
+    n.buffer = metroNoise;
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(isAccent ? 2400 : 1850, t);
+    f.Q.setValueAtTime(3.0, t);
+    ng.gain.setValueAtTime(isAccent ? 0.45 : 0.28, t);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+    n.connect(f).connect(ng).connect(metroCtx.destination);
+    n.start(t); n.stop(t + 0.022);
+  }
+}
+
+function metroSchedule() {
+  const count = metroBeatsPerBar();
+  while (metroNextTime < metroCtx.currentTime + 0.15) {
+    const b = metroBeat % count;
+    metroClick(metroNextTime, b === 0);
+    const delay = Math.max(0, (metroNextTime - metroCtx.currentTime) * 1000);
+    const id = setTimeout(() => {
+      metroVisualTimers = metroVisualTimers.filter(t => t !== id);
+      $('metro-dots').querySelectorAll('.beat-dot').forEach((d, i) => d.classList.toggle('active', i === b));
+    }, delay);
+    metroVisualTimers.push(id);
+    metroNextTime += 60 / metroBpm();
+    metroBeat = b + 1;
+  }
+}
+
+$('metro-btn').onclick = () => {
+  if (metroTimer) {
+    clearInterval(metroTimer); metroTimer = null;
+    metroVisualTimers.forEach(clearTimeout); metroVisualTimers = [];
+    $('metro-dots').querySelectorAll('.beat-dot').forEach(d => d.classList.remove('active'));
+    metroCtx.close(); metroCtx = null; metroNoise = null;
+  } else {
+    try { navigator.audioSession.type = 'playback'; } catch {}
+    metroCtx = new (window.AudioContext || window.webkitAudioContext)();
+    metroCtx.resume();
+    metroNoise = metroCtx.createBuffer(1, Math.floor(metroCtx.sampleRate * 0.05), metroCtx.sampleRate);
+    const data = metroNoise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    metroNextTime = metroCtx.currentTime + 0.05;
+    metroBeat = 0;
+    metroSchedule();
+    metroTimer = setInterval(metroSchedule, 25);
+  }
+  $('metro-btn').textContent = metroTimer ? '停止' : '开始';
+};
+$('metro-slower').onclick = () => setMetroBpm(metroBpm() - 5);
+$('metro-faster').onclick = () => setMetroBpm(metroBpm() + 5);
+$('metro-bpm').onchange = () => setMetroBpm($('metro-bpm').value);
+$('metro-slider').oninput = () => setMetroBpm($('metro-slider').value);
+$('metro-beats').onchange = () => { metroBeat = 0; renderMetroDots(); };
+
+// 鼓机：4/4 基本节奏。动 打 动动 打。底鼓在 1、3、3 拍后半，军鼓在 2、4 拍，踩镲八分音符
+let ctx, noise, drumTimer, nextTime, step;
+const bpm = () => Math.min(220, Math.max(40, Number($('bpm').value) || 90));
+function env(t, vol, len) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + len);
+  g.connect(ctx.destination);
+  return g;
+}
+function tone(t, type, from, to, vol, len) {
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + len);
+  o.connect(env(t, vol, len));
+  o.start(t); o.stop(t + len);
+}
+function hiss(t, cutoff, vol, len) {
+  const n = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+  n.buffer = noise;
+  f.type = 'highpass'; f.frequency.value = cutoff;
+  n.connect(f).connect(env(t, vol, len));
+  n.start(t); n.stop(t + len);
+}
+function hit(t, i) {
+  if (i === 0 || i === 4 || i === 5) tone(t, 'sine', 150, 45, 1, .25);
+  if (i % 4 === 2) { hiss(t, 1500, .6, .18); tone(t, 'triangle', 200, 120, .4, .1); }
+  hiss(t, 7000, i % 2 ? .12 : .25, .05);
+}
+function schedule() {
+  while (nextTime < ctx.currentTime + .15) {
+    hit(nextTime, step % 8);
+    nextTime += 30 / bpm();
+    step++;
+  }
+}
+$('drum').onclick = () => {
+  if (drumTimer) {
+    clearInterval(drumTimer); drumTimer = null;
+    ctx.close(); ctx = null;
+  } else {
+    try { navigator.audioSession.type = 'playback'; } catch {}
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    ctx.resume();
+    noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    nextTime = ctx.currentTime + .05; step = 0;
+    drumTimer = setInterval(schedule, 25);
+  }
+  $('drum').textContent = drumTimer ? '停止' : '开始';
+};
+$('slower').onclick = () => $('bpm').value = bpm() - 5;
+$('faster').onclick = () => $('bpm').value = bpm() + 5;
+$('bpm').onchange = () => $('bpm').value = bpm();
+
+// 计时器：记录今天最长的一次
+let best = {};
+try { best = JSON.parse(localStorage.getItem('practice-best')) || {}; } catch {}
+const key = () => `${dayKey(new Date())} timer`;
+const showBest = () => $('timer-best').textContent = best[key()] ? `今天最长 ${best[key()].toFixed(1)}s` : '';
+showBest();
+let start = 0, tick;
+$('timer-btn').onclick = () => {
+  if (start) {
+    const sec = (performance.now() - start) / 1000;
+    clearInterval(tick); start = 0;
+    $('timer-val').textContent = sec.toFixed(1) + 's';
+    $('timer-btn').textContent = '开始';
+    if (sec > (best[key()] || 0)) best[key()] = sec;
+    try { localStorage.setItem('practice-best', JSON.stringify(best)); } catch {}
+    showBest();
+  } else {
+    start = performance.now();
+    $('timer-btn').textContent = '停止';
+    tick = setInterval(() => $('timer-val').textContent = ((performance.now() - start) / 1000).toFixed(1) + 's', 100);
+  }
+};
+</script>
+</body>
+</html>

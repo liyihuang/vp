@@ -1,4 +1,4 @@
-// 导入 MusicXML / MXL：由 alphaTab 读谱并展开反复，这里只换算成简谱练习室的数据。
+// 导入 MusicXML / MXL：由 alphaTab 读谱并展开反复，这里只换算成简谱视唱的数据。
 const ScoreImport = (() => {
   const TPB = 24, AT = 960 / TPB; // 每个四分音符：本页 24 tick，alphaTab 960 tick
   const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
