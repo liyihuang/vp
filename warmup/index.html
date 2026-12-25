@@ -21,6 +21,9 @@ html,body{margin:0;height:100%;background:#1e2327;color:#e8ecf0;font:14px system
 #bpm-box{display:flex;align-items:center;gap:4px;background:#2b3136;border:1px solid #3b434a;border-radius:8px;padding:2px 6px;color:#e8ecf0;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #bpm-box button{border:0;background:none;color:#cbd5df;font-size:15px;line-height:1;width:22px;height:22px;border-radius:5px;cursor:pointer;padding:0}
 #bpm-box button:hover{background:#3b434a;color:#fff}
+#root-box{display:flex;gap:2px;background:#2b3136;border:1px solid #3b434a;border-radius:8px;padding:2px}
+#root-box button{border:0;background:none;color:#cbd5df;font:inherit;font-size:13px;height:22px;padding:0 9px;border-radius:6px;cursor:pointer}
+#root-box button.active{background:#176c60;color:#fff;font-weight:600}
 #bpm-val{min-width:54px;text-align:center;font-weight:600;color:#5eead4}
 #tip{color:#8fa0ab;font-size:12px;white-space:nowrap}
 #jp-sel{background:#2b3136;color:#e8ecf0;border:1px solid #3b434a;border-radius:8px;padding:4px 8px;font:inherit;font-size:13px;cursor:pointer;max-width:170px}
@@ -117,13 +120,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   button,label.opt,select{touch-action:manipulation}
   #top{gap:6px 8px;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left))}
   .brand,#tip{display:none}
-  #tabs{order:-1;flex:0 0 100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #root-box{order:-1;flex:none} /* 竖屏时和选曲同一行 */
+  #tabs{order:-1;flex:1 0 calc(100% - 100px);min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   #tabs::-webkit-scrollbar,#overview::-webkit-scrollbar{display:none}
   .tab{flex:none;min-height:36px;padding:6px 12px}
   .tab-sep{flex:none}
   #bpm-box{min-height:36px;padding:0 2px}
   #bpm-box button{width:32px;height:34px;font-size:18px}
   #bpm-val{min-width:50px}
+  #root-box button{height:30px;padding:0 11px}
   .opt{min-height:36px}
   .opt input{width:18px;height:18px}
   #jp-sel{flex:1 1 110px;min-width:0;max-width:none;height:36px;font-size:16px} /* 小于16px时 iOS 会自动放大页面 */
@@ -147,7 +152,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 @media(max-height:500px){
   #top{flex-wrap:nowrap;padding-top:4px;padding-bottom:4px}
   #tabs{flex:1 1 0}
-  #top>label,#bpm-box{flex:none}
+  #top>label,#bpm-box,#root-box{flex:none}
   #jp-sel{flex:0 1 150px}
   #overview{padding-top:2px;padding-bottom:2px}
   .ov-n{min-height:26px}
@@ -168,6 +173,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   <div id="top">
     <span class="brand">跟唱练声</span>
     <div id="tabs"></div>
+    <div id="root-box" role="group" aria-label="起始音" title="从哪个音开始（1 = ?）">
+      <button type="button" data-root="48">C3</button>
+      <button type="button" data-root="60">C4</button>
+    </div>
     <div id="bpm-box" title="调整速度（音高不变）">
       <button id="bpm-dn" type="button" aria-label="减速">−</button>
       <span id="bpm-val">60 BPM</span>
@@ -249,8 +258,11 @@ const $ = id => document.getElementById(id);
 const BASE_BPM = 72;         // 原 MP3 速度
 const BEAT = 60 / BASE_BPM;  // 原 MP3 每拍秒数（0.8333s）
 const COUNT_IN = 4;          // 预备四拍
-const ROOT_MIDI = 48;        // 1 = C3 (MIDI 48)，练习可用 root 另定
-const curRoot = () => EXERCISES[exIdx].root || ROOT_MIDI;
+const ROOT_MIDI = 48;        // 1 = C3 (MIDI 48)
+// 音程练习（二度到八度）可选从 C3 或 C4 起，C4 版伴奏文件名带 -c4
+let startRoot = ROOT_MIDI;
+try { if (localStorage.getItem('warmup-root') === '60') startRoot = 60; } catch {}
+const curRoot = () => EXERCISES[exIdx].group === 'interval' ? startRoot : ROOT_MIDI;
 const DEG_SEMI = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11 };
 let curBpm = 60;             // 当前播放速度（默认比 72 慢一点）
 const rate = () => curBpm / BASE_BPM;
@@ -266,8 +278,7 @@ const EXERCISES = [
   { id: '5', name: '五度', group: 'interval', score: "1 5|2 6|3 7|4 1'|5 2'|6 3'|1' -|3' 6|/2' 5|1' 4|7 3|6 2|5 1|4 7,|3 6,|2 5,|1 -|" },
   { id: '6', name: '六度', group: 'interval', score: "1 6|2 7|3 1'|4 2'|5 3'|1' -|3' 5|2' 4|/1' 3|7 2|6 1|5 7,|4 6,|3 5,|1 -|" },
   { id: '7', name: '七度', group: 'interval', score: "1 7|2 1'|3 2'|4 3'|1' -|3' 4|2' 3|1' 2|/7 1|6 7,|5 6,|4 5,|1 -|" },
-  { id: '8', name: '八度 C3', group: 'interval', score: "1 1'|2 2'|3 3'|4 4'|5 5'|6 6'|7 7'|1' 1''|- -|" },
-  { id: '8-c4', name: '八度 C4', group: 'interval', root: 60, score: "1 1'|2 2'|3 3'|4 4'|5 5'|6 6'|7 7'|1' 1''|- -|" },
+  { id: '8', name: '八度', group: 'interval', score: "1 1'|2 2'|3 3'|4 4'|5 5'|6 6'|7 7'|1' 1''|- -|" },
   {
     id: 'scale-12321', name: '12321', group: 'scale', kind: 'groups',
     src: 'audio/scale-12321-72.mp3',
@@ -337,7 +348,7 @@ function parseGroups(ex) {
 }
 const parseExercise = ex => ex.kind === 'free'
   ? { notes: [], barBeats: [], groups: [], totalBeats: 0, duration: 0, minMidi: 48, maxMidi: 67 }
-  : ex.kind === 'groups' ? parseGroups(ex) : parseScore(ex.score, ex.root);
+  : ex.kind === 'groups' ? parseGroups(ex) : parseScore(ex.score, startRoot);
 
 function parseScore(score, root = ROOT_MIDI) {
   const notes = [];
@@ -1016,6 +1027,21 @@ EXERCISES.forEach((ex, i) => {
   $('tabs').append(b);
 });
 
+const showRoot = () => $('root-box').querySelectorAll('button').forEach(b => {
+  const on = +b.dataset.root === startRoot;
+  b.classList.toggle('active', on);
+  b.setAttribute('aria-pressed', on);
+});
+$('root-box').onclick = e => {
+  const root = +e.target.dataset.root;
+  if (!root || root === startRoot) return;
+  startRoot = root;
+  try { localStorage.setItem('warmup-root', root); } catch {}
+  showRoot();
+  selectExercise(exIdx, playing);
+};
+showRoot();
+
 function selectExercise(i, autoPlay = false) {
   exIdx = i;
   const ex = EXERCISES[i];
@@ -1049,6 +1075,7 @@ function selectExercise(i, autoPlay = false) {
   if (!freeTab) activeJpSong = null;
   $('jp-sel').style.display = freeTab ? '' : 'none';
   if (freeTab) $('jp-sel').value = '';
+  $('root-box').style.display = ex.group === 'interval' ? '' : 'none';
   $('bpm-box').style.display = freeTab ? 'none' : '';
   $('bgm').parentElement.style.display = freeTab ? 'none' : '';
   $('cue').parentElement.style.display = freeTab ? 'none' : '';
@@ -1056,7 +1083,7 @@ function selectExercise(i, autoPlay = false) {
   if (!freeTab && monGain) { $('mon').checked = false; monGain.gain.value = 0; }
   stopJpAudio();
   if (!freeTab) {
-    audio.src = ex.src || `audio/interval-${ex.id}.mp3`;
+    audio.src = ex.src || `audio/interval-${ex.id}${startRoot === 60 ? '-c4' : ''}.mp3`;
     audio.load();
     audio.muted = !$('bgm').checked;
     applyBpm(curBpm);
