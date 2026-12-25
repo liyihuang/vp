@@ -454,13 +454,14 @@ function cancelCue() {
 }
 
 // 录音回放（用于点击某个音时对比“标准音 vs 我唱的”）
-let rec = null, recChunks = [], recUrl = null, recOn = false;
-const recAu = new Audio();
-let recStopTimer = null;
+let rec = null, recUrl = null, recOn = false;
+const recAu = new Audio(); // 只用于自由模式整段回放
+// 暂停一次录一段：{ from 时间线起点, to 终点, rate 当时倍速, blob }
+let takes = [], curTake = null;
+let slice = null; // 正在回听的片段
 
 // 给了起音就跳过音程练习开头那一小节节拍器（提前一点点，免得切掉第一个音的起音）
 const introSkip = () => EXERCISES[exIdx].group === 'interval' && $('cue').checked ? COUNT_IN * BEAT - 0.08 : 0;
-let takeFrom = 0; // 这次录音从时间线的哪里开始
 
 function startTakeRec() {
   if (!micReady || !stream || recOn || typeof MediaRecorder === 'undefined') return;
@@ -469,29 +470,37 @@ function startTakeRec() {
   try {
     rec = new MediaRecorder(stream, mt ? { mimeType: mt } : {});
   } catch { return; }
-  recChunks = [];
-  const mime = rec.mimeType || mt || 'audio/webm';
-  rec.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
-  rec.onstop = () => {
-    if (!recChunks.length) return;
+  const chunks = [], mime = rec.mimeType || mt || 'audio/webm';
+  const take = { from: cursor, to: null, rate: rate() };
+  take.blob = new Promise(done => {
+    rec.onstop = () => done(chunks.length ? new Blob(chunks, { type: mime }) : null);
+  });
+  take.blob.then(blob => {
+    if (!blob || !takes.includes(take)) return; // 期间已清空
     if (recUrl) URL.revokeObjectURL(recUrl);
-    recUrl = URL.createObjectURL(new Blob(recChunks, { type: mime }));
+    recUrl = URL.createObjectURL(blob);
     recAu.src = recUrl;
     recAu.load();
-    if (selectedNote) $('cmp-me').disabled = false;
-  };
+  });
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
   rec.start(200);
   recOn = true;
-  takeFrom = cursor;
+  curTake = take;
+  takes.push(take);
 }
 function stopTakeRec() {
   if (!recOn) return;
   recOn = false;
+  curTake.to = cursor;
   try { rec.stop(); } catch {}
+}
+function stopSlice() {
+  if (slice) { try { slice.stop(); } catch {} slice = null; }
 }
 function clearTakeRec() {
   stopTakeRec();
-  if (recStopTimer) { clearTimeout(recStopTimer); recStopTimer = null; }
+  stopSlice();
+  takes = [];
   recAu.pause();
   if (recUrl) { URL.revokeObjectURL(recUrl); recUrl = null; }
 }
@@ -502,15 +511,33 @@ recAu.addEventListener('loadedmetadata', () => {
   }
 });
 
-function playMyNoteSlice(n) {
-  if (!recUrl) return;
-  if (recStopTimer) { clearTimeout(recStopTimer); recStopTimer = null; }
-  const r = rate();
-  const tStart = Math.max(0, (n.start - 0.08 - takeFrom) / r);
-  const tDur = Math.max(0.45, (n.end - n.start + 0.16) / r);
-  try { recAu.currentTime = tStart; } catch {}
-  recAu.play().catch(() => {});
-  recStopTimer = setTimeout(() => { recAu.pause(); recStopTimer = null; }, tDur * 1000);
+// 这个音最近一次唱到的那段录音
+const takeFor = n => takes.findLast(k => k.to != null && k.from < n.end - 0.1 && k.to > n.start + 0.1);
+
+async function playMyNoteSlice(n) {
+  const take = takeFor(n);
+  if (!take) return;
+  stopSlice();
+  const c = getAC();
+  c.resume();
+  take.buffer ||= take.blob.then(async b => b && c.decodeAudioData(await b.arrayBuffer()));
+  let buffer;
+  try { buffer = await take.buffer; } catch {}
+  if (!buffer || selectedNote !== n || playing) return;
+  // 按终点对齐：伴奏起播比录音晚，起点对不准；暂停时两者同时停
+  const start = Math.max(0, buffer.duration - (take.to - n.start + 0.08) / take.rate);
+  const dur = Math.max(0.45, (n.end - n.start + 0.16) / take.rate);
+  // 录音时关了自动增益，音量很小，回听时按峰值放大
+  const data = buffer.getChannelData(0);
+  let peak = 0;
+  for (let i = Math.floor(start * buffer.sampleRate), end = Math.min(data.length, Math.ceil((start + dur) * buffer.sampleRate)); i < end; i++) peak = Math.max(peak, Math.abs(data[i]));
+  const src = c.createBufferSource(), g = c.createGain();
+  src.buffer = buffer;
+  g.gain.value = Math.max(1, Math.min(12, 0.8 / (peak || 1)));
+  src.connect(g).connect(c.destination);
+  src.start(0, start, dur);
+  slice = src;
+  toneUntil = c.currentTime + dur + 0.1;
 }
 
 function fmtDiff(midiDiff) {
@@ -568,7 +595,7 @@ function inspectNote(n) {
     noteEl.className = 'dim';
   }
 
-  $('cmp-me').disabled = !recUrl;
+  $('cmp-me').disabled = !takeFor(n);
   $('cmp').classList.add('show');
 }
 
@@ -576,7 +603,7 @@ $('cmp-close').onclick = () => {
   selectedNote = null;
   $('cmp').classList.remove('show');
 };
-$('cmp-ref').onclick = () => { if (selectedNote) tone(selectedNote.midi); };
+$('cmp-ref').onclick = () => { if (selectedNote) { stopSlice(); tone(selectedNote.midi); } };
 $('cmp-me').onclick = () => { if (selectedNote) playMyNoteSlice(selectedNote); };
 
 let freeDur = 0, freeReview = false;
@@ -952,6 +979,7 @@ function applyBpm(next) {
   $('bpm-val').textContent = `${curBpm} BPM`;
   const r = rate();
   audio.playbackRate = r;
+  if (recOn && curTake.rate !== r) { stopTakeRec(); startTakeRec(); } // 变速后另起一段
   audio.preservesPitch = true;
   audio.mozPreservesPitch = true;
   audio.webkitPreservesPitch = true;
@@ -1031,8 +1059,9 @@ function selectExercise(i, autoPlay = false) {
 
 /* ---------- 音频与播放控制 ---------- */
 function startPlaybackNow() {
+  stopSlice();
   if (isJp()) {
-    if (cursor <= 0.05 && !recUrl) startTakeRec();
+    startTakeRec();
     playing = true;
     $('pp').textContent = '⏸';
     startJpAudio();
@@ -1058,7 +1087,7 @@ function startPlaybackNow() {
     $('pp').textContent = '⏸';
     return;
   }
-  if (cursor <= introSkip() + 0.05 && !recUrl) startTakeRec();
+  startTakeRec();
   playing = true;
   $('pp').textContent = '⏸';
   audio.muted = !$('bgm').checked;
@@ -1121,7 +1150,7 @@ function pause() {
     updateBadge();
     return;
   }
-  if (cursor >= parsed.duration - 0.1) stopTakeRec();
+  stopTakeRec();
 }
 
 function restart() {
@@ -1232,7 +1261,7 @@ async function pianoCue(midi) {
   await ensureJpPiano([midi]);
   if (!cuePlaying) return;
   const k = jpSampleFor(midi), buffer = jpBuffers[k];
-  if (!buffer) { tone(midi); return; }
+  if (!buffer) { synthTone(midi); return; }
   const c = getAC(), t = c.currentTime, src = c.createBufferSource(), g = c.createGain();
   src.buffer = buffer;
   src.playbackRate.value = 2 ** ((midi - k) / 12);
@@ -1244,7 +1273,25 @@ async function pianoCue(midi) {
   toneUntil = t + 1.2;
 }
 
-function tone(n) {
+// 参考音：钢琴采样，读不到时退回合成音
+async function tone(n) {
+  const c = getAC(); c.resume();
+  toneUntil = c.currentTime + 1.2;
+  await ensureJpPiano([n]);
+  const k = jpSampleFor(n), buffer = jpBuffers[k];
+  if (!buffer) { synthTone(n); return; }
+  const t = c.currentTime, src = c.createBufferSource(), g = c.createGain();
+  src.buffer = buffer;
+  src.playbackRate.value = 2 ** ((n - k) / 12);
+  g.gain.setValueAtTime(0.68, t);
+  g.gain.setValueAtTime(0.68, t + 0.85);
+  g.gain.linearRampToValueAtTime(0, t + 1.15);
+  src.connect(g).connect(c.destination);
+  src.start(t); src.stop(t + 1.2);
+  toneUntil = t + 1.2;
+}
+
+function synthTone(n) {
   const c = getAC(); c.resume();
   const f = A4 * 2 ** ((n - 69) / 12), t = c.currentTime;
   for (const [mul, g0] of [[1, 0.22], [2, 0.05]]) {
