@@ -286,7 +286,7 @@ const EXERCISES = [
     id: 'lu-13531', name: '13531', group: 'scale', kind: 'groups',
     src: '../practice/audio/lu-13531-72.mp3',
     leadBeats: 0, groupBeats: 7, melodyOffset: 1,
-    roots: Array.from({ length: 18 }, (_, i) => 48 + i),
+    roots: Array.from({ length: 25 }, (_, i) => 48 + i),
     pattern: [{ s: 0, d: '1', dur: 1 }, { s: 4, d: '3', dur: 1 }, { s: 7, d: '5', dur: 1 }, { s: 4, d: '3', dur: 1 }, { s: 0, d: '1', dur: 2 }],
   },
   { id: 'free', name: '自由录唱', group: 'free', kind: 'free' },
@@ -624,6 +624,7 @@ function parseJianpuSong(song) {
   const barBeats = [];
   const sections = [];
   const beatLines = [];
+  const backing = [];   // 前奏、间奏的钢琴音：只播放，不显示也不评分
   let beat = 0;
   let lastNote = null;
   for (let bi = 0; bi < (song.bars || []).length; bi++) {
@@ -633,6 +634,10 @@ function parseJianpuSong(song) {
     const length = (bar.notes || []).reduce((sum, n) => sum + (Number(n.beats) || 0), 0);
     for (let i = 0; i < length - 0.01; i++) beatLines.push(beat + i * stretch);
     barBeats.push(beat);
+    for (const n of (bar.backing || [])) {
+      const start = (beat + n.at * stretch) * BEAT;
+      backing.push({ intro: true, midi: root + n.pitch, start, end: start + n.beats * stretch * BEAT });
+    }
     if (bar.section) sections.push({ label: bar.section, beat, barIdx: bi });
     for (const n of (bar.notes || [])) {
       const deg = Number(n.degree || 0);
@@ -675,6 +680,8 @@ function parseJianpuSong(song) {
     barBeats,
     beatLines: [...beatLines, beat],
     sections,
+    // 试听时要弹的全部音：人声旋律 + 钢琴前奏间奏
+    playNotes: [...notes, ...backing].sort((a, b) => a.start - b.start),
     totalBeats: beat,
     duration: beat * BEAT,
     minMidi: midis.length ? Math.min(...midis) : 48,
@@ -686,7 +693,7 @@ function parseJianpuSong(song) {
 const jpBuffers = {};
 let jpSources = [];
 const jpSampleFor = m => 21 + 3 * Math.max(0, Math.min(29, Math.round((m - 21) / 3)));
-async function ensureJpPiano(midis = (parsed?.notes || []).map(n => n.midi)) {
+async function ensureJpPiano(midis = (parsed?.playNotes || parsed?.notes || []).map(n => n.midi)) {
   const c = getAC();
   await c.resume();
   const keys = new Set(midis.map(jpSampleFor));
@@ -726,24 +733,26 @@ function stopJpAudio() {
 
 async function startJpAudio() {
   stopJpAudio();
-  if (!$('bgm').checked) return;
   const c = getAC();
   await c.resume();
   await ensureJpPiano();
-  if (!playing || !isJp() || !$('bgm').checked) return;
+  if (!playing || !isJp()) return;
   const r = rate();
   const startCursor = cursor;
   const startCtxTime = c.currentTime + 0.03;
-  jpScheduledIdx = parsed.notes.findIndex(n => n.end > startCursor + 0.02);
+  jpScheduledIdx = parsed.playNotes.findIndex(n => n.end > startCursor + 0.02);
   if (jpScheduledIdx < 0) return;
   const sched = () => {
-    if (!playing || !isJp() || !$('bgm').checked) return;
+    if (!playing || !isJp()) return;
     const horizon = (c.currentTime - startCtxTime) * r + startCursor + 0.35 * r;
-    while (jpScheduledIdx < parsed.notes.length) {
-      const n = parsed.notes[jpScheduledIdx];
+    while (jpScheduledIdx < parsed.playNotes.length) {
+      const n = parsed.playNotes[jpScheduledIdx];
       if (n.start > horizon) break;
       const when = startCtxTime + Math.max(0, (n.start - startCursor) / r);
-      const durSec = Math.max(0.08, (n.end - n.start) / r);
+      if (n.end <= startCursor + 0.02) { jpScheduledIdx++; continue; }
+      // 取消“伴奏”只关掉人声旋律，前奏和间奏照常弹
+      if (!n.intro && !$('bgm').checked) { jpScheduledIdx++; continue; }
+      const durSec = Math.max(0.08, (n.end - Math.max(n.start, startCursor)) / r);
       playJpTone(n.midi, when, durSec);
       jpScheduledIdx++;
     }
@@ -814,8 +823,7 @@ function applyJpSelection(val) {
     if (first) { targetLo = clampLo(first.midi - SPAN / 2); lo = targetLo; }
     $('bpm-box').style.display = '';
     $('bgm').parentElement.style.display = '';
-    $('mon-wrap').style.display = 'none';
-    if (monGain) { $('mon').checked = false; monGain.gain.value = 0; }
+    $('mon-wrap').style.display = '';
     if (activeJpSong.bpm) applyBpm(activeJpSong.bpm);
   }
   renderOverview(EXERCISES[exIdx]);
@@ -1201,7 +1209,7 @@ $('rw').onclick = () => {
 $('rp').onclick = restart;
 $('bgm').onchange = () => {
   audio.muted = !$('bgm').checked;
-  if (playing && isJp()) { $('bgm').checked ? startJpAudio() : stopJpAudio(); }
+  if (playing && isJp()) startJpAudio();
 };
 audio.addEventListener('ended', () => {
   stopTakeRec();
