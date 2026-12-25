@@ -48,7 +48,7 @@
       else if (t.cls.includes('section')) marks.push({ x: t.x, section: t.s });
     }
     // 拍号：不属于音符的两个数字上下叠放
-    const figures = texts.filter(t => !/^b\d+($| )/.test(t.cls) && /^\d+$/.test(t.s) && mine(t.y));
+    const figures = texts.filter(t => !t.cls.includes('chord-name') && !/^b\d+($| )/.test(t.cls) && /^\d+$/.test(t.s) && mine(t.y));
     for (const top of figures) {
       const under = figures.find(t => Math.abs(t.x - top.x) < k && t.y > top.y && t.y - top.y < 8 * k);
       if (under) marks.push({ x: top.x, meter: [+top.s, +under.s] });
@@ -253,11 +253,19 @@
         else start = i + 1;
       }
     }
+    // 休止符隔开的一句里只印了第一行歌词：各遍共用这一行
+    const shared = new Set();
+    let phrase = [];
+    for (const n of [...bars.flatMap(bar => bar.events), { d: 0 }]) {
+      if (n.d) { phrase.push(n); continue; }
+      if (!phrase.some(m => m.lines?.slice(1).some(Boolean))) phrase.forEach(m => shared.add(m));
+      phrase = [];
+    }
     // 唱多遍的小节按遍数取歌词行；只唱一次的（第二结尾、反复段之外）取它有的那行
     const visits = sources.reduce((m, [i]) => m.set(i, (m.get(i) || 0) + 1), new Map());
     out.forEach((bar, k) => {
       const [i, pass] = sources[k];
-      if (visits.get(i) > 1) for (const n of bar.events) n.lyric = n.lines?.[pass - 1] || (n.rows > 1 ? '' : n.lyric);
+      if (visits.get(i) > 1) bar.events.forEach((n, j) => { n.lyric = n.lines?.[pass - 1] || (n.rows > 1 && !shared.has(bars[i].events[j]) ? '' : n.lyric); });
     });
     // 跳过某个结尾后，连到那里的连线没有终点：去掉
     let open = null;
