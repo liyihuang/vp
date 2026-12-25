@@ -168,13 +168,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   <div id="top">
     <span class="brand">跟唱练声</span>
     <div id="tabs"></div>
-    <div id="bpm-box" title="调整速度（保持原调 C3 不变调）">
+    <div id="bpm-box" title="调整速度（音高不变）">
       <button id="bpm-dn" type="button" aria-label="减速">−</button>
       <span id="bpm-val">60 BPM</span>
       <button id="bpm-up" type="button" aria-label="加速">+</button>
     </div>
     <label class="opt" title="外放可能会被麦克风收进去干扰检测，建议戴耳机"><input type="checkbox" id="bgm" checked> 伴奏</label>
-    <label class="opt" title="在预备四拍前先响一声 C3（1）基准音"><input type="checkbox" id="cue" checked> 先给1</label>
+    <label class="opt" title="在预备四拍前先响一声基准音（1）"><input type="checkbox" id="cue" checked> 先给1</label>
     <label class="opt" id="mon-wrap" style="display:none" title="实时把人声输出到耳机（外放会啸叫，请戴耳机）"><input type="checkbox" id="mon"> 耳返</label>
     <select id="jp-sel" style="display:none" aria-label="选择简谱曲目">
       <option value="">纯自由（无曲谱）</option>
@@ -249,7 +249,8 @@ const $ = id => document.getElementById(id);
 const BASE_BPM = 72;         // 原 MP3 速度
 const BEAT = 60 / BASE_BPM;  // 原 MP3 每拍秒数（0.8333s）
 const COUNT_IN = 4;          // 预备四拍
-const ROOT_MIDI = 48;        // 1 = C3 (MIDI 48)
+const ROOT_MIDI = 48;        // 1 = C3 (MIDI 48)，练习可用 root 另定
+const curRoot = () => EXERCISES[exIdx].root || ROOT_MIDI;
 const DEG_SEMI = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11 };
 let curBpm = 60;             // 当前播放速度（默认比 72 慢一点）
 const rate = () => curBpm / BASE_BPM;
@@ -265,7 +266,8 @@ const EXERCISES = [
   { id: '5', name: '五度', group: 'interval', score: "1 5|2 6|3 7|4 1'|5 2'|6 3'|1' -|3' 6|/2' 5|1' 4|7 3|6 2|5 1|4 7,|3 6,|2 5,|1 -|" },
   { id: '6', name: '六度', group: 'interval', score: "1 6|2 7|3 1'|4 2'|5 3'|1' -|3' 5|2' 4|/1' 3|7 2|6 1|5 7,|4 6,|3 5,|1 -|" },
   { id: '7', name: '七度', group: 'interval', score: "1 7|2 1'|3 2'|4 3'|1' -|3' 4|2' 3|1' 2|/7 1|6 7,|5 6,|4 5,|1 -|" },
-  { id: '8', name: '八度', group: 'interval', score: "1 1'|2 2'|3 3'|4 4'|5 5'|6 6'|7 7'|1' 1''|- -|" },
+  { id: '8', name: '八度 C3', group: 'interval', score: "1 1'|2 2'|3 3'|4 4'|5 5'|6 6'|7 7'|1' 1''|- -|" },
+  { id: '8-c4', name: '八度 C4', group: 'interval', root: 60, score: "1 1'|2 2'|3 3'|4 4'|5 5'|6 6'|7 7'|1' 1''|- -|" },
   {
     id: 'scale-12321', name: '12321', group: 'scale', kind: 'groups',
     src: 'audio/scale-12321-72.mp3',
@@ -335,9 +337,9 @@ function parseGroups(ex) {
 }
 const parseExercise = ex => ex.kind === 'free'
   ? { notes: [], barBeats: [], groups: [], totalBeats: 0, duration: 0, minMidi: 48, maxMidi: 67 }
-  : ex.kind === 'groups' ? parseGroups(ex) : parseScore(ex.score);
+  : ex.kind === 'groups' ? parseGroups(ex) : parseScore(ex.score, ex.root);
 
-function parseScore(score) {
+function parseScore(score, root = ROOT_MIDI) {
   const notes = [];
   const barBeats = [];
   let beat = COUNT_IN;
@@ -352,7 +354,7 @@ function parseScore(score) {
       } else {
         const d = Number(tok[0]);
         const oct = tok.split("'").length - tok.split(',').length; // 每个 ' 高八度，每个 , 低八度
-        const midi = ROOT_MIDI + DEG_SEMI[d] + oct * 12;
+        const midi = root + DEG_SEMI[d] + oct * 12;
         notes.push({
           deg: String(d),
           oct,
@@ -389,7 +391,7 @@ const nName = n => NN[pc(n)] + (Math.floor(n / 12) - 1);
 function jianpuLabel(n) {
   const d = MIDI_TO_DEG[pc(n)];
   if (!d) return '';
-  const oct = Math.floor((n - ROOT_MIDI) / 12);
+  const oct = Math.floor((n - curRoot()) / 12);
   return { d, oct };
 }
 function fmtNote(n, useJianpu) {
@@ -429,7 +431,7 @@ function yin(x, sr, thr) {
 const rms = x => { let e = 0; for (let i = 0; i < x.length; i++) e += x[i] * x[i]; return Math.sqrt(e / x.length); };
 
 /* ---------- 状态 ---------- */
-const A4 = 440, SEC = 6.5, MINLO = 30, MAXHI = 84;
+const A4 = 440, SEC = 6.5, MINLO = 30, MAXHI = 86;
 let SPAN = 22;
 let lo = 44, targetLo = 44;
 
@@ -1130,7 +1132,7 @@ function play() {
     updateClock();
     const id = ++cueId;
     // 采样读好、起音响了再开始计时
-    pianoCue(ROOT_MIDI).then(() => {
+    pianoCue(curRoot()).then(() => {
       if (!cuePlaying || id !== cueId) return; // 期间已取消
       cueTimer = setTimeout(() => {
         cueTimer = null;
@@ -1354,7 +1356,7 @@ function updateBadge() {
     return;
   }
   if (cuePlaying) {
-    b.textContent = '先听基准音 1 (C3)';
+    b.textContent = `先听基准音 1 (${nName(curRoot())})`;
     b.className = 'warn';
     return;
   }
