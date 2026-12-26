@@ -34,15 +34,16 @@
     for (const n of raw) (groups.get(n.id) || groups.set(n.id, []).get(n.id)).push(n);
     const singles = [...groups.values()].filter(g => g.length === 1).map(g => g[0]);
     // 按单音字号推算页面缩放比例，避免和弦小号数字拉偏基准
-    const sizePool = singles.length ? singles : raw;
-    const size = sizePool.map(n => n.size).sort((a, b) => a - b)[sizePool.length >> 1] || 11.2, k = size / 11.2;
+    // 整行只有和弦时按和弦字号折算（和弦数字是单音的 11/16）
+    const median = list => list.map(n => n.size).sort((a, b) => a - b)[list.length >> 1];
+    const size = singles.length ? median(singles) : median(raw) * 16 / 11 || 11.2, k = size / 11.2;
     let notes = [];
     for (const g of groups.values()) {
       if (g.length > 1) {
         g.sort((a, b) => a.y - b.y);
         const top = g[0];
         top.baseY = g.at(-1).y;
-        top.nextY = g[1].y;
+        top.ys = g.map(n => n.y);
         notes.push(top);
       } else if (g[0].size > size * .8) { // 倚音是单独的小号数字，练唱时忽略
         notes.push(g[0]);
@@ -102,12 +103,16 @@
       const baseY = n.baseY ?? n.y;
       const under = new Set(lines.filter(([a, y, b]) => a <= n.x + .2 * k && b > n.x + k && y > baseY && y - baseY < 9 * k).map(l => Math.round(l[1] * 10))).size;
       let dotted = 0; n.oct = 0; n.acc = 0;
+      if (n.ys) {
+        // 上下两个数字之间的点：从上面的数字往下紧挨着排的是它的低音点，其余是下面数字的高音点
+        const between = octDots.filter(p => p.id === n.id && Math.abs(p.x - n.x) < 2 * k && p.y > n.y && p.y < n.ys[1]).map(p => p.y).sort((a, b) => a - b);
+        n.oct -= between.filter((y, i) => Math.abs(y - n.y - 2.23 * k * (i + 1)) < .5 * k).length;
+      }
       for (const p of octDots) {
         if (repeatDots.has(p) || p.id !== n.id) continue; // 点画在所属音符的分组里，倚音的点不会混进来
         if (Math.abs(p.x - n.x) < 2 * k) {
-          if (n.nextY != null) {
+          if (n.ys) {
             if (p.y < n.y) n.oct += 1;
-            else if (p.y < n.nextY - 8.5 * k) n.oct -= 1;
           } else {
             n.oct += p.y > n.y - 4 * k ? -1 : 1;
           }
@@ -129,11 +134,20 @@
     }
     for (const a of accidentals) {
       const n = notes.find(n => n.id === owner(a.e));
-      if (n && (n.nextY == null || Math.abs(a.y - n.y) < 5 * k)) n.acc = { '\ue260': -1, '\ue261': 0, '\ue262': 1 }[a.s];
+      // 和弦里升降号画在所属数字的右上方，只取最上面那个音的
+      const gap = y => Math.abs(y - 6.4 * k - a.y);
+      if (n && (!n.ys || n.ys.every(y => gap(n.y) <= gap(y)))) n.acc = { '\ue260': -1, '\ue261': 0, '\ue262': 1 }[a.s];
     }
     brackets.sort((a, b) => a[0] - b[0]);
-    for (let i = 0; i + 1 < brackets.length; i += 2)
-      for (const n of notes) if (n.x >= brackets[i][0] - 4 * k && n.x <= brackets[i + 1].at(-2) + 4 * k) { n.dur *= 2 / 3; n.triplet = true; }
+    for (let i = 0; i + 1 < brackets.length; i += 2) {
+      const [a, b] = [brackets[i][0], brackets[i + 1].at(-2)];
+      const group = notes.filter(n => n.x >= a - 4 * k && n.x <= b + 4 * k);
+      const count = +texts.find(t => /^\d+$/.test(t.s) && Math.abs(t.x - (a + b) / 2) < 3 * k && Math.abs(t.y - brackets[i][3]) < 4 * k)?.s || 3;
+      if (count !== 5 && count !== 7) { for (const n of group) { n.dur *= 2 / 3; n.triplet = true; } continue; }
+      // 五连音、七连音：练唱页面放不下，按三十二分音符取近似，总时值不变
+      let at = 0, done = 0;
+      for (const n of group) { at += n.dur * 4 / count; n.dur = Math.round(at / 3) * 3 - done; done += n.dur; }
+    }
     for (let i = 0; i + 1 < brackets.length; i += 2)
       for (const d of dashes) if (d.x >= brackets[i][0] - 4 * k && d.x <= brackets[i + 1].at(-2) + 4 * k) d.triplet = true;
     const jumps = texts.some(t => /D\.\s?[SC]\.|\ue04[5-8]/.test(t.s));
