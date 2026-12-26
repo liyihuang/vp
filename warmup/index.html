@@ -21,9 +21,21 @@ html,body{margin:0;height:100%;background:#1e2327;color:#e8ecf0;font:14px system
 #bpm-box{display:flex;align-items:center;gap:4px;background:#2b3136;border:1px solid #3b434a;border-radius:8px;padding:2px 6px;color:#e8ecf0;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #bpm-box button{border:0;background:none;color:#cbd5df;font-size:15px;line-height:1;width:22px;height:22px;border-radius:5px;cursor:pointer;padding:0}
 #bpm-box button:hover{background:#3b434a;color:#fff}
-#root-box{display:flex;gap:2px;background:#2b3136;border:1px solid #3b434a;border-radius:8px;padding:2px}
-#root-box button{border:0;background:none;color:#cbd5df;font:inherit;font-size:13px;height:22px;padding:0 9px;border-radius:6px;cursor:pointer}
-#root-box button.active{background:#176c60;color:#fff;font-weight:600}
+#key-box{gap:4px;color:#aeb6bf}
+#key-sel{background:#2b3136;color:#5eead4;border:1px solid #3b434a;border-radius:8px;padding:4px 6px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.seg{display:flex;gap:2px;background:#2b3136;border:1px solid #3b434a;border-radius:8px;padding:2px}
+.seg button{border:0;background:none;color:#cbd5df;font:inherit;font-size:13px;height:22px;padding:0 9px;border-radius:6px;cursor:pointer}
+.seg button.active{background:#176c60;color:#fff;font-weight:600}
+/* 音程、12345：练习类型、起始音和要求 */
+#voice{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding:6px 12px;background:#202529;border-bottom:1px solid #30373e;z-index:3}
+#voice[hidden]{display:none}
+.seg button{white-space:nowrap}
+#v-type{flex-wrap:wrap}
+#v-range{display:flex;align-items:center;gap:5px;color:#aeb6bf;font-size:13px;white-space:nowrap}
+#v-range select{background:#2b3136;color:#e8ecf0;border:1px solid #3b434a;border-radius:8px;padding:3px 6px;font:inherit;cursor:pointer}
+#v-reset{border:0;background:none;color:#5eead4;font:inherit;font-size:13px;cursor:pointer;padding:4px}
+#v-tips{display:flex;flex-wrap:wrap;gap:2px 12px;color:#cbd5df;font-size:13px;line-height:1.5}
+#v-tips b{color:#5eead4}
 #bpm-val{min-width:54px;text-align:center;font-weight:600;color:#5eead4}
 #tip{color:#8fa0ab;font-size:12px;white-space:nowrap}
 #jp-sel{background:#2b3136;color:#e8ecf0;border:1px solid #3b434a;border-radius:8px;padding:4px 8px;font:inherit;font-size:13px;cursor:pointer;max-width:170px}
@@ -120,15 +132,18 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   button,label.opt,select{touch-action:manipulation}
   #top{gap:6px 8px;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left))}
   .brand,#tip{display:none}
-  #root-box{order:-1;flex:none} /* 竖屏时和选曲同一行 */
-  #tabs{order:-1;flex:1 0 calc(100% - 100px);min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #tabs{order:-1;flex:0 0 100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   #tabs::-webkit-scrollbar,#overview::-webkit-scrollbar{display:none}
   .tab{flex:none;min-height:36px;padding:6px 12px}
   .tab-sep{flex:none}
   #bpm-box{min-height:36px;padding:0 2px}
   #bpm-box button{width:32px;height:34px;font-size:18px}
   #bpm-val{min-width:50px}
-  #root-box button{height:30px;padding:0 11px}
+  #key-sel{height:36px;font-size:16px}
+  .seg button{height:30px;padding:0 11px}
+  #voice{gap:5px 8px;padding:5px max(8px,env(safe-area-inset-right)) 5px max(8px,env(safe-area-inset-left))}
+  #v-range select{height:34px;font-size:16px}
+  #v-tips{font-size:12px;gap:0 10px}
   .opt{min-height:36px}
   .opt input{width:18px;height:18px}
   #jp-sel{flex:1 1 110px;min-width:0;max-width:none;height:36px;font-size:16px} /* 小于16px时 iOS 会自动放大页面 */
@@ -152,10 +167,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 @media(max-height:500px){
   #top{flex-wrap:nowrap;padding-top:4px;padding-bottom:4px}
   #tabs{flex:1 1 0}
-  #top>label,#bpm-box,#root-box{flex:none}
+  #top>label,#bpm-box,#key-box{flex:none}
   #jp-sel{flex:0 1 150px}
   #overview{padding-top:2px;padding-bottom:2px}
   .ov-n{min-height:26px}
+  #voice{padding-top:3px;padding-bottom:3px;gap:2px 8px}
+  .seg button{height:26px;padding:0 8px}
+  #v-range select{height:30px}
   #tb{height:calc(46px + env(safe-area-inset-bottom))}
   #tb button{width:40px;height:40px}
   #pp{width:42px!important;height:42px!important}
@@ -173,15 +191,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   <div id="top">
     <span class="brand">跟唱练声</span>
     <div id="tabs"></div>
-    <div id="root-box" role="group" aria-label="起始音" title="从哪个音开始（1 = ?）">
-      <button type="button" data-root="48">C3</button>
-      <button type="button" data-root="60">C4</button>
-    </div>
     <div id="bpm-box" title="调整速度（音高不变）">
       <button id="bpm-dn" type="button" aria-label="减速">−</button>
       <span id="bpm-val">60 BPM</span>
       <button id="bpm-up" type="button" aria-label="加速">+</button>
     </div>
+    <label id="key-box" class="opt" style="display:none" title="移调（与简谱视唱相同）">1 = <select id="key-sel" aria-label="移调（1 = ?）"></select></label>
     <label class="opt" title="外放可能会被麦克风收进去干扰检测，建议戴耳机"><input type="checkbox" id="bgm" checked> 伴奏</label>
     <label class="opt" title="在预备四拍前先响一声基准音（1）"><input type="checkbox" id="cue" checked> 先给1</label>
     <label class="opt" id="mon-wrap" style="display:none" title="实时把人声输出到耳机（外放会啸叫，请戴耳机）"><input type="checkbox" id="mon"> 耳返</label>
@@ -190,6 +205,22 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
     </select>
     <label class="opt"><input type="checkbox" id="jianpu" checked> 简谱</label>
     <span id="tip">建议戴耳机 · 空格播放/暂停 · 点琴键听标准音</span>
+  </div>
+  <div id="voice" hidden>
+    <div id="v-type" class="seg" role="group" aria-label="练习类型"></div>
+    <div id="root-box" class="seg" role="group" aria-label="起始音" title="从哪个音开始（1 = ?）">
+      <button type="button" data-root="48">C3</button>
+      <button type="button" data-root="60">C4</button>
+    </div>
+    <div id="v-sex" class="seg" role="group" aria-label="男女（可同时选）" title="可以同时选，音域取两者合起来的范围">
+      <button type="button" data-sex="m">男</button>
+      <button type="button" data-sex="f">女</button>
+    </div>
+    <div id="v-range" title="每组起始音（1）的范围，先升到最高再降回来">
+      起始音 <select id="v-lo" aria-label="最低起始音"></select>–<select id="v-hi" aria-label="最高起始音"></select>
+      <button id="v-reset" type="button">恢复预设</button>
+    </div>
+    <div id="v-tips"></div>
   </div>
   <div id="overview" title="完整音程谱面 · 点任意音符可跳转"></div>
 
@@ -271,14 +302,26 @@ const upDown = (lo, hi) => [
   ...Array.from({ length: hi - lo + 1 }, (_, i) => lo + i),
   ...Array.from({ length: hi - lo }, (_, i) => hi - 1 - i),
 ];
+const UP_DOWN_5 = [
+  { s: 0, d: '1', dur: 0.5 }, { s: 2, d: '2', dur: 0.5 }, { s: 4, d: '3', dur: 0.5 },
+  { s: 5, d: '4', dur: 0.5 }, { s: 7, d: '5', dur: 0.5 }, { s: 5, d: '4', dur: 0.5 },
+  { s: 4, d: '3', dur: 0.5 }, { s: 2, d: '2', dur: 0.5 }, { s: 0, d: '1', dur: 0.5 },
+];
+// presets：同一个按钮下可切换的几种练习。
+// 音程各有伴奏文件；12345 没有，用钢琴采样现场弹，m / f 是男、女的起始音范围（MIDI）
 const EXERCISES = [
-  { id: '2', name: '二度', group: 'interval', score: "1 2 2 3|3 4 4 5|5 6 6 7|7 1' 1' -|/1' 7 7 6|6 5 5 4|4 3 3 2|2 1 1 -|" },
-  { id: '3', name: '三度', group: 'interval', score: "1 3 2 4|3 5 4 6|5 7 6 1'|7 2' 1' -|/2' 7 1' 6|7 5 6 4|5 3 4 2|3 1 2 7,|1 - - -|" },
-  { id: '4', name: '四度', group: 'interval', score: "1 4|2 5|3 6|4 7|5 1'|6 2'|1' -|2' 6|/1' 5|7 4|6 3|5 2|4 1|3 7,|2 6,|1 5,|1 -|" },
-  { id: '5', name: '五度', group: 'interval', score: "1 5|2 6|3 7|4 1'|5 2'|6 3'|1' -|3' 6|/2' 5|1' 4|7 3|6 2|5 1|4 7,|3 6,|2 5,|1 -|" },
-  { id: '6', name: '六度', group: 'interval', score: "1 6|2 7|3 1'|4 2'|5 3'|1' -|3' 5|2' 4|/1' 3|7 2|6 1|5 7,|4 6,|3 5,|1 -|" },
-  { id: '7', name: '七度', group: 'interval', score: "1 7|2 1'|3 2'|4 3'|1' -|3' 4|2' 3|1' 2|/7 1|6 7,|5 6,|4 5,|1 -|" },
-  { id: '8', name: '八度', group: 'interval', score: "1 1'|2 2'|3 3'|4 4'|5 5'|6 6'|7 7'|1' 1''|- -|" },
+  {
+    id: 'interval', name: '音程', group: 'interval',
+    presets: [
+      { id: '2', name: '二度', score: "1 2 2 3|3 4 4 5|5 6 6 7|7 1' 1' -|/1' 7 7 6|6 5 5 4|4 3 3 2|2 1 1 -|" },
+      { id: '3', name: '三度', score: "1 3 2 4|3 5 4 6|5 7 6 1'|7 2' 1' -|/2' 7 1' 6|7 5 6 4|5 3 4 2|3 1 2 7,|1 - - -|" },
+      { id: '4', name: '四度', score: "1 4|2 5|3 6|4 7|5 1'|6 2'|1' -|2' 6|/1' 5|7 4|6 3|5 2|4 1|3 7,|2 6,|1 5,|1 -|" },
+      { id: '5', name: '五度', score: "1 5|2 6|3 7|4 1'|5 2'|6 3'|1' -|3' 6|/2' 5|1' 4|7 3|6 2|5 1|4 7,|3 6,|2 5,|1 -|" },
+      { id: '6', name: '六度', score: "1 6|2 7|3 1'|4 2'|5 3'|1' -|3' 5|2' 4|/1' 3|7 2|6 1|5 7,|4 6,|3 5,|1 -|" },
+      { id: '7', name: '七度', score: "1 7|2 1'|3 2'|4 3'|1' -|3' 4|2' 3|1' 2|/7 1|6 7,|5 6,|4 5,|1 -|" },
+      { id: '8', name: '八度', score: "1 1'|2 2'|3 3'|4 4'|5 5'|6 6'|7 7'|1' 1''|- -|" },
+    ],
+  },
   {
     id: 'scale-12321', name: '12321', group: 'scale', kind: 'groups',
     src: 'audio/scale-12321-72.mp3',
@@ -287,14 +330,21 @@ const EXERCISES = [
     pattern: [{ s: 0, d: '1', dur: 0.5 }, { s: 2, d: '2', dur: 0.5 }, { s: 4, d: '3', dur: 0.5 }, { s: 2, d: '2', dur: 0.5 }, { s: 0, d: '1', dur: 0.5 }],
   },
   {
-    id: 'scale-123454321', name: '123454321', group: 'scale', kind: 'groups',
-    src: 'audio/scale-123454321-72.mp3',
-    leadBeats: 0.5, groupBeats: 8, melodyOffset: 2,
-    roots: upDown(48, 60),
-    pattern: [
-      { s: 0, d: '1', dur: 0.5 }, { s: 2, d: '2', dur: 0.5 }, { s: 4, d: '3', dur: 0.5 },
-      { s: 5, d: '4', dur: 0.5 }, { s: 7, d: '5', dur: 0.5 }, { s: 5, d: '4', dur: 0.5 },
-      { s: 4, d: '3', dur: 0.5 }, { s: 2, d: '2', dur: 0.5 }, { s: 0, d: '1', dur: 0.5 },
+    id: '12345', name: '12345', group: 'scale', kind: 'groups',
+    leadBeats: 0.5, groupBeats: 8, melodyOffset: 2, pattern: UP_DOWN_5,
+    presets: [
+      { id: 'wu-wo', name: '胸腔 WU-WO', title: '胸腔共鸣', m: [43, 60], f: [53, 69],
+        tips: ['放松喉头', '保持口腔空间状态', '放松自然下沉'] },
+      { id: 'en-nei', name: '鼻腔 EN-NEI', title: '鼻腔共鸣', m: [48, 67], f: [57, 74],
+        tips: ['保持高位置共鸣', '带动笑肌、软腭', '注意支撑，参与口腔'] },
+      { id: 'lu', name: '头腔 LU', title: '头腔共鸣', m: [60, 72], f: [64, 77],
+        tips: ['保持高位置共鸣', '注意韵母 U 的空间保持', '支撑变化，轻声练习', '换声自然过渡'] },
+      { id: 'b-e', name: 'B-e', title: '声带闭合 B-e', m: [48, 65], f: [48, 65], bpm: 85,
+        tips: ['音质集中，有力', '咬字清晰，空间保持', '支撑变化，音准维持'] },
+      { id: 'gee', name: 'Gee / Gei', title: '声带闭合 Gee / Gei', m: [48, 65], f: [48, 65], bpm: 85,
+        tips: ['音质集中，有力', '咬字清晰，标准', '支撑变化，音准维持'] },
+      { id: 'fa', name: 'Fa', title: '声带闭合 Fa', m: [48, 65], f: [48, 65], bpm: 85,
+        tips: ['音质暗柔', '咬字清晰，空间保持', '支撑变化，音准维持'] },
     ],
   },
   {
@@ -306,6 +356,35 @@ const EXERCISES = [
   },
   { id: 'free', name: '自由录唱', group: 'free', kind: 'free' },
 ];
+
+// 音程、12345 的当前选择
+const V_MIN = 43, V_MAX = 77; // 起始音可选 G2–F5
+const voice = { sex: ['m'], pick: {}, range: {} };
+const presetOf = ex => ex.presets[voice.pick[ex.id] || 0];
+// 男女都选时取合起来的范围
+const presetRange = ex => {
+  const rs = voice.sex.map(k => presetOf(ex)[k]);
+  return [Math.min(...rs.map(v => v[0])), Math.max(...rs.map(v => v[1]))];
+};
+const voiceRange = ex => voice.range[ex.id] || presetRange(ex);
+try {
+  const v = JSON.parse(localStorage.getItem('warmup-voice')) || {};
+  const sex = ['m', 'f'].filter(k => v.sex?.includes(k));
+  if (sex.length) voice.sex = sex;
+  for (const ex of EXERCISES.filter(e => e.presets)) {
+    if (ex.presets[v.pick?.[ex.id]]) voice.pick[ex.id] = v.pick[ex.id];
+    const g = v.range?.[ex.id];
+    if (Array.isArray(g) && g.every(Number.isInteger) && V_MIN <= g[0] && g[0] <= g[1] && g[1] <= V_MAX) voice.range[ex.id] = [g[0], g[1]];
+  }
+} catch {}
+
+function parseVoice(ex) {
+  const p = parseGroups({ ...ex, roots: upDown(...voiceRange(ex)) });
+  // 每组先响一声本组的 1，再弹旋律
+  const cues = p.groups.map((g, i) => ({ intro: true, midi: g.root, start: p.barBeats[i] * BEAT, end: (p.barBeats[i] + 1) * BEAT }));
+  p.playNotes = [...p.notes, ...cues].sort((a, b) => a.start - b.start);
+  return p;
+}
 
 function parseGroups(ex) {
   const notes = [];
@@ -348,7 +427,8 @@ function parseGroups(ex) {
 }
 const parseExercise = ex => ex.kind === 'free'
   ? { notes: [], barBeats: [], groups: [], totalBeats: 0, duration: 0, minMidi: 48, maxMidi: 67 }
-  : ex.kind === 'groups' ? parseGroups(ex) : parseScore(ex.score, startRoot);
+  : ex.id === '12345' ? parseVoice(ex)
+  : ex.kind === 'groups' ? parseGroups(ex) : parseScore(presetOf(ex).score, startRoot);
 
 function parseScore(score, root = ROOT_MIDI) {
   const notes = [];
@@ -461,10 +541,12 @@ let curNote = null;
 let okFrames = 0, totalFrames = 0;
 let lastActiveNote = null;
 let selectedNote = null;
-let cueTimer = null, cuePlaying = false;
+const CUE_LEAD = 1; // 给 1 之后隔几拍开唱
+const CUE_FROM = (COUNT_IN - CUE_LEAD) * BEAT;
+let cueRolling = false, cuePlaying = false; // cueRolling：1 已响，谱面正滚向第一个音
 
 function cancelCue() {
-  if (cueTimer) { clearTimeout(cueTimer); cueTimer = null; }
+  cueRolling = false;
   cuePlaying = false;
 }
 
@@ -622,10 +704,21 @@ $('cmp-ref').onclick = () => { if (selectedNote) { stopSlice(); tone(selectedNot
 $('cmp-me').onclick = () => { if (selectedNote) playMyNoteSlice(selectedNote); };
 
 let freeDur = 0, freeReview = false;
-let jpSongs = [], activeJpSong = null;
+let jpSongs = [], activeJpSong = null, jpShift = 0;
+let jpShifts = {};
+try { jpShifts = JSON.parse(localStorage.getItem('warmup-jp-shift') || '{}') || {}; } catch {}
+const jpSongKey = s => s?.id || s?.title || '';
+const saveJpShifts = () => { try { localStorage.setItem('warmup-jp-shift', JSON.stringify(jpShifts)); } catch {} };
+const formatJpKey = (song, shift) => {
+  const name = NN[pc(parseJpTonic(song.tonic || 'C3') + shift)];
+  return shift ? `1=${name} (${shift > 0 ? '+' : ''}${shift})` : `1=${name}`;
+};
 let jpPlayTimer = null, jpScheduledIdx = 0;
 const isFree = () => EXERCISES[exIdx]?.kind === 'free' && !activeJpSong;
 const isJp = () => EXERCISES[exIdx]?.kind === 'free' && !!activeJpSong;
+const isVoice = () => EXERCISES[exIdx]?.id === '12345';
+const byPiano = () => isJp() || isVoice(); // 没有伴奏文件，用钢琴采样弹
+let pianoLoading = false, pianoRun = 0;
 
 function parseJpTonic(v) {
   const m = /^([A-G])([#♯b♭]?)([0-7])$/.exec(v || '');
@@ -633,8 +726,8 @@ function parseJpTonic(v) {
   return 12 * (+m[3] + 1) + ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]]) + ({ '#': 1, '♯': 1, b: -1, '♭': -1 }[m[2]] || 0);
 }
 
-function parseJianpuSong(song) {
-  const root = parseJpTonic(song.tonic || 'C3');
+function parseJianpuSong(song, shift = 0) {
+  const root = parseJpTonic(song.tonic || 'C3') + shift;
   const notes = [];
   const barBeats = [];
   const sections = [];
@@ -741,6 +834,8 @@ function playJpTone(midi, when, durSec) {
 }
 
 function stopJpAudio() {
+  pianoRun++;
+  pianoLoading = false;
   if (jpPlayTimer) { clearInterval(jpPlayTimer); jpPlayTimer = null; }
   for (const s of jpSources) { try { s.stop(); } catch {} }
   jpSources = [];
@@ -748,17 +843,21 @@ function stopJpAudio() {
 
 async function startJpAudio() {
   stopJpAudio();
+  const run = pianoRun;
   const c = getAC();
+  pianoLoading = isVoice(); // 采样读好再走时间，免得漏掉第一声
   await c.resume();
   await ensureJpPiano();
-  if (!playing || !isJp()) return;
+  if (run !== pianoRun) return; // 期间已停止或重新开始
+  pianoLoading = false;
+  if (!playing || !byPiano()) return;
   const r = rate();
   const startCursor = cursor;
   const startCtxTime = c.currentTime + 0.03;
   jpScheduledIdx = parsed.playNotes.findIndex(n => n.end > startCursor + 0.02);
   if (jpScheduledIdx < 0) return;
   const sched = () => {
-    if (!playing || !isJp()) return;
+    if (!playing || !byPiano()) return;
     const horizon = (c.currentTime - startCtxTime) * r + startCursor + 0.35 * r;
     while (jpScheduledIdx < parsed.playNotes.length) {
       const n = parsed.playNotes[jpScheduledIdx];
@@ -811,6 +910,15 @@ async function readLibrarySong(entry) {
 }
 loadJianpuLibrary();
 
+function fillJpKeySelect(song, shift) {
+  const base = parseJpTonic(song.tonic || 'C3');
+  const sel = $('key-sel');
+  sel.replaceChildren();
+  for (let m = 36; m <= 84; m++) {
+    sel.add(new Option(m === base ? `${nName(m)}（原调）` : nName(m), String(m)));
+  }
+  sel.value = String(Math.max(36, Math.min(84, base + shift)));
+}
 function applyJpSelection(val) {
   pause();
   stopJpAudio();
@@ -826,17 +934,23 @@ function applyJpSelection(val) {
   totalFrames = 0;
   if (val === '' || !jpSongs[Number(val)]) {
     activeJpSong = null;
+    jpShift = 0;
     parsed = parseExercise(EXERCISES[exIdx]);
     $('bpm-box').style.display = 'none';
+    $('key-box').style.display = 'none';
     $('bgm').parentElement.style.display = 'none';
     $('mon-wrap').style.display = '';
   } else {
     activeJpSong = jpSongs[Number(val)];
-    parsed = parseJianpuSong(activeJpSong);
+    const baseTonic = parseJpTonic(activeJpSong.tonic || 'C3');
+    jpShift = Math.max(36 - baseTonic, Math.min(84 - baseTonic, Number(jpShifts[jpSongKey(activeJpSong)]) || 0));
+    parsed = parseJianpuSong(activeJpSong, jpShift);
     SPAN = 20;
     const first = parsed.notes[0];
     if (first) { targetLo = clampLo(first.midi - SPAN / 2); lo = targetLo; }
     $('bpm-box').style.display = '';
+    $('key-box').style.display = '';
+    fillJpKeySelect(activeJpSong, jpShift);
     $('bgm').parentElement.style.display = '';
     $('mon-wrap').style.display = '';
     if (activeJpSong.bpm) applyBpm(activeJpSong.bpm);
@@ -845,6 +959,34 @@ function applyJpSelection(val) {
   updateClock();
   updateBadge();
 }
+function applyJpShift(next) {
+  if (!activeJpSong) return;
+  const baseTonic = parseJpTonic(activeJpSong.tonic || 'C3');
+  jpShift = Math.max(36 - baseTonic, Math.min(84 - baseTonic, Math.round(next)));
+  const k = jpSongKey(activeJpSong);
+  if (jpShift) jpShifts[k] = jpShift;
+  else delete jpShifts[k];
+  saveJpShifts();
+  $('key-sel').value = String(baseTonic + jpShift);
+  parsed = parseJianpuSong(activeJpSong, jpShift);
+  selectedNote = null;
+  $('cmp').classList.remove('show');
+  hist = [];
+  okFrames = 0;
+  totalFrames = 0;
+  const near = parsed.notes.find(n => n.end >= cursor) || parsed.notes[0];
+  if (near) { targetLo = clampLo(near.midi - SPAN / 2); lo = targetLo; }
+  if (recOn) { stopTakeRec(); startTakeRec(); }
+  if (playing && isJp()) startJpAudio();
+  renderOverview(EXERCISES[exIdx]);
+  updateClock();
+  updateBadge();
+}
+$('key-sel').onchange = e => {
+  if (!activeJpSong) return;
+  const baseTonic = parseJpTonic(activeJpSong.tonic || 'C3');
+  applyJpShift(+e.target.value - baseTonic);
+};
 $('jp-sel').onchange = async e => {
   const val = e.target.value, entry = jpSongs[Number(val)];
   if (val !== '' && entry) {
@@ -877,7 +1019,7 @@ function renderOverview(ex) {
     root.innerHTML = '';
     const lbl = document.createElement('span');
     lbl.className = 'ov-lbl';
-    lbl.textContent = `${activeJpSong.title}（点段落/小节跳转）：`;
+    lbl.textContent = `${activeJpSong.title}${jpShift ? ` · ${formatJpKey(activeJpSong, jpShift)}` : ''}（点段落/小节跳转）：`;
     root.append(lbl);
     const items = (parsed.sections && parsed.sections.length)
       ? parsed.sections.map(s => ({ label: s.label, beat: s.beat }))
@@ -912,7 +1054,7 @@ function renderOverview(ex) {
   root.innerHTML = '';
   const lbl = document.createElement('span');
   lbl.className = 'ov-lbl';
-  lbl.textContent = ex.kind === 'groups' ? `${ex.name}（点击跳组）：` : `${ex.name}全谱：`;
+  lbl.textContent = ex.kind === 'groups' ? `${ex.name}（点击跳组）：` : `${presetOf(ex).name}全谱：`;
   root.append(lbl);
 
   if (ex.kind === 'groups' && parsed.groups) {
@@ -931,7 +1073,7 @@ function renderOverview(ex) {
   }
 
   let noteIdx = 0;
-  const clean = ex.score.replace(/\//g, '');
+  const clean = presetOf(ex).score.replace(/\//g, '');
   for (const barStr of clean.split('|').filter(Boolean)) {
     const barEl = document.createElement('div');
     barEl.className = 'ov-bar';
@@ -1006,7 +1148,7 @@ function applyBpm(next) {
   audio.preservesPitch = true;
   audio.mozPreservesPitch = true;
   audio.webkitPreservesPitch = true;
-  if (playing && isJp()) startJpAudio();
+  if (playing && byPiano()) startJpAudio();
   updateClock();
 }
 $('bpm-dn').onclick = () => applyBpm(curBpm - 4);
@@ -1042,9 +1184,78 @@ $('root-box').onclick = e => {
 };
 showRoot();
 
+/* ---------- 音程 / 12345 设置 ---------- */
+for (const id of ['v-lo', 'v-hi'])
+  for (let m = V_MIN; m <= V_MAX; m++) $(id).add(new Option(nName(m), m));
+
+function renderVoice(ex) {
+  $('voice').hidden = !ex.presets;
+  if (!ex.presets) return;
+  const cur = presetOf(ex);
+  $('v-type').replaceChildren(...ex.presets.map((p, k) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = p.name;
+    b.classList.toggle('active', p === cur);
+    b.setAttribute('aria-pressed', p === cur);
+    b.onclick = () => { voice.pick[ex.id] = k; changeVoice(); };
+    return b;
+  }));
+  const byRange = ex.id === '12345';
+  $('root-box').style.display = byRange ? 'none' : '';
+  for (const id of ['v-sex', 'v-range', 'v-tips']) $(id).style.display = byRange ? '' : 'none';
+  if (!byRange) return;
+  $('v-sex').querySelectorAll('button').forEach(b => {
+    const on = voice.sex.includes(b.dataset.sex);
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on);
+  });
+  const [low, high] = voiceRange(ex);
+  $('v-lo').value = low;
+  $('v-hi').value = high;
+  $('v-reset').style.display = voice.range[ex.id] ? '' : 'none';
+  const title = document.createElement('b');
+  title.textContent = cur.title;
+  $('v-tips').replaceChildren(title, ...cur.tips.map((t, k) => {
+    const el = document.createElement('span');
+    el.textContent = '①②③④⑤'[k] + ' ' + t;
+    return el;
+  }));
+}
+// 换类型或性别时重新载入预设音域；手动调整时传入新音域
+function changeVoice(range = null) {
+  const id = EXERCISES[exIdx].id;
+  if (range) voice.range[id] = range; else delete voice.range[id];
+  try { localStorage.setItem('warmup-voice', JSON.stringify(voice)); } catch {}
+  selectExercise(exIdx, playing);
+}
+$('v-sex').onclick = e => {
+  const k = e.target.dataset.sex;
+  if (!k) return;
+  const next = voice.sex.includes(k) ? voice.sex.filter(v => v !== k) : [...voice.sex, k];
+  if (!next.length) return; // 至少留一个
+  voice.sex = next;
+  voice.range = {};
+  changeVoice();
+};
+$('v-lo').onchange = () => { const v = +$('v-lo').value; changeVoice([v, Math.max(v, +$('v-hi').value)]); $('v-lo').blur(); };
+$('v-hi').onchange = () => { const v = +$('v-hi').value; changeVoice([Math.min(v, +$('v-lo').value), v]); $('v-hi').blur(); };
+$('v-reset').onclick = () => changeVoice();
+
+// 有默认速度的练习各记各的速度，其余练习共用一个
+let bpmKey = 'base';
+const bpmFor = {};
+function switchBpm(ex) {
+  bpmFor[bpmKey] = curBpm;
+  const own = ex.presets && presetOf(ex).bpm;
+  bpmKey = own ? presetOf(ex).id : 'base';
+  curBpm = bpmFor[bpmKey] ?? own;
+}
+
 function selectExercise(i, autoPlay = false) {
   exIdx = i;
   const ex = EXERCISES[i];
+  renderVoice(ex);
   parsed = parseExercise(ex);
   [...$('tabs').querySelectorAll('.tab')].forEach((el, k) => {
     el.classList.toggle('active', k === i);
@@ -1060,6 +1271,7 @@ function selectExercise(i, autoPlay = false) {
 
   cancelCue();
   pause();
+  switchBpm(ex);
   clearTakeRec();
   freeDur = 0;
   freeReview = false;
@@ -1072,24 +1284,25 @@ function selectExercise(i, autoPlay = false) {
   totalFrames = 0;
   renderOverview(ex);
   const freeTab = ex.kind === 'free';
-  if (!freeTab) activeJpSong = null;
+  if (!freeTab) { activeJpSong = null; jpShift = 0; }
   $('jp-sel').style.display = freeTab ? '' : 'none';
   if (freeTab) $('jp-sel').value = '';
-  $('root-box').style.display = ex.group === 'interval' ? '' : 'none';
   $('bpm-box').style.display = freeTab ? 'none' : '';
+  $('key-box').style.display = 'none';
   $('bgm').parentElement.style.display = freeTab ? 'none' : '';
   $('cue').parentElement.style.display = freeTab ? 'none' : '';
   $('mon-wrap').style.display = freeTab ? '' : 'none';
   if (!freeTab && monGain) { $('mon').checked = false; monGain.gain.value = 0; }
   stopJpAudio();
-  if (!freeTab) {
-    audio.src = ex.src || `audio/interval-${ex.id}${startRoot === 60 ? '-c4' : ''}.mp3`;
+  if (!freeTab && !isVoice()) {
+    audio.src = ex.src || `audio/interval-${presetOf(ex).id}${startRoot === 60 ? '-c4' : ''}.mp3`;
     audio.load();
     audio.muted = !$('bgm').checked;
     applyBpm(curBpm);
   } else {
     audio.removeAttribute('src');
     audio.load();
+    if (isVoice()) applyBpm(curBpm);
   }
   updateClock();
   updateBadge();
@@ -1099,7 +1312,7 @@ function selectExercise(i, autoPlay = false) {
 /* ---------- 音频与播放控制 ---------- */
 function startPlaybackNow() {
   stopSlice();
-  if (isJp()) {
+  if (byPiano()) {
     startTakeRec();
     playing = true;
     $('pp').textContent = '⏸';
@@ -1140,7 +1353,7 @@ function startPlaybackNow() {
 function play() {
   if (!started) return;
   if (isFree()) { startPlaybackNow(); return; }
-  if (cuePlaying) { cancelCue(); $('pp').textContent = '▶'; updateBadge(); return; }
+  if (cuePlaying) { cancelCue(); cursor = 0; $('pp').textContent = '▶'; updateBadge(); return; }
   if (cursor >= parsed.duration - 0.05) {
     cursor = 0;
     hist = [];
@@ -1155,17 +1368,13 @@ function play() {
     cuePlaying = true;
     $('pp').textContent = '⏸';
     updateBadge();
-    cursor = introSkip();
+    cursor = CUE_FROM;
     updateClock();
     const id = ++cueId;
     // 采样读好、起音响了再开始计时
     pianoCue(curRoot()).then(() => {
       if (!cuePlaying || id !== cueId) return; // 期间已取消
-      cueTimer = setTimeout(() => {
-        cueTimer = null;
-        cuePlaying = false;
-        startPlaybackNow();
-      }, 1250);
+      cueRolling = true;
     });
     return;
   }
@@ -1240,7 +1449,7 @@ $('rw').onclick = () => {
 $('rp').onclick = restart;
 $('bgm').onchange = () => {
   audio.muted = !$('bgm').checked;
-  if (playing && isJp()) startJpAudio();
+  if (playing && byPiano()) startJpAudio();
 };
 audio.addEventListener('ended', () => {
   stopTakeRec();
@@ -1304,12 +1513,13 @@ async function pianoCue(midi) {
   const c = getAC(), t = c.currentTime, src = c.createBufferSource(), g = c.createGain();
   src.buffer = buffer;
   src.playbackRate.value = 2 ** ((midi - k) / 12);
+  const len = Math.min(1.15, CUE_LEAD * 60 / curBpm); // 在第一个音之前收掉
   g.gain.setValueAtTime(0.68, t);
-  g.gain.setValueAtTime(0.68, t + 0.85);
-  g.gain.linearRampToValueAtTime(0, t + 1.15);
+  g.gain.setValueAtTime(0.68, t + len - 0.3);
+  g.gain.linearRampToValueAtTime(0, t + len);
   src.connect(g).connect(c.destination);
-  src.start(t); src.stop(t + 1.2);
-  toneUntil = t + 1.2;
+  src.start(t); src.stop(t + len + 0.05);
+  toneUntil = t + len;
 }
 
 // 参考音：钢琴采样，读不到时退回合成音
@@ -1515,12 +1725,12 @@ function draw() {
   const cx = kw + pw * 0.42;
   const r = rate();
   const pps = (pw / SEC) / r;   // 在当前 BPM 下，每“原 MP3 秒”对应更宽像素，让滚动速度真实变慢
-  G = { kw, w, h, pps };
 
   const hi = lo + SPAN;
   const Y = m => h - (m - lo) / SPAN * h;
-  // 还没开始时，画面直接停在第一个音上（开头那段节拍器会被跳过）
-  const viewAt = !playing && !hist.length && cursor < introSkip() ? introSkip() : cursor;
+  // 还没开始时，画面停在给 1 的位置；响 1 之后跟着 cursor 走
+  const viewAt = introSkip() ? Math.max(cursor, CUE_FROM) : cursor;
+  G = { kw, w, h, pps, viewAt };
   const X = t => cx + (t - viewAt) * pps;
   const rowH = h / SPAN;
   const active = activeNoteAt(cursor);
@@ -1734,8 +1944,8 @@ function frame(now) {
       } else {
         cursor += dt;
       }
-    } else if (isJp()) {
-      cursor += dt * rate();
+    } else if (byPiano()) {
+      if (!pianoLoading) cursor += dt * rate();
       if (cursor >= parsed.duration) {
         cursor = parsed.duration;
         pause();
@@ -1749,6 +1959,11 @@ function frame(now) {
         pause();
       }
     }
+  }
+
+  if (cueRolling) {
+    cursor += dt * rate();
+    if (cursor >= introSkip()) { cancelCue(); startPlaybackNow(); }
   }
 
   // 分析麦克风
@@ -1842,7 +2057,7 @@ cv.addEventListener('pointerup', e => {
     // 判断是否点中了某个目标音块
     const pw = G.w - G.kw;
     const cx = G.kw + pw * 0.42;
-    const t = cursor + (drag.px - cx) / G.pps;
+    const t = G.viewAt + (drag.px - cx) / G.pps;
     const m = lo + (G.h - drag.py) / G.h * SPAN;
     const hitNote = parsed.notes.find(n => t >= n.start && t <= n.end && Math.abs(m - n.midi) <= 0.7);
     if (hitNote) inspectNote(hitNote);

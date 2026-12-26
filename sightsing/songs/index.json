@@ -21,7 +21,7 @@
  },
  {
   "id": "lib-wobunanguo",
-  "title": "我不难过 - 李荣浩",
+  "title": "我不难过 - 孙燕姿",
   "file": "wobunanguo.musicxml"
  },
  {
@@ -48,5 +48,10 @@
   "id": "lib-kexibushini",
   "title": "可惜不是你 - 曹轩宾",
   "file": "kexibushini.musicxml"
+ },
+ {
+  "id": "lib-xiangfengyiyang",
+  "title": "像风一样 - 薛之谦",
+  "file": "xiangfengyiyang.musicxml"
  }
 ]
