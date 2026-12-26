@@ -27,11 +27,27 @@
     // 图形所属的音符：最近一层 class 为 b+数字 的分组
     const owner = e => { for (let g = e.closest('g'); g; g = g.parentElement?.closest('g')) { const m = /^b\d+/.exec(g.getAttribute('class') || ''); if (m) return m[0]; } return ''; };
     const texts = [...svg.querySelectorAll('text')].map(e => ({ s: e.textContent.trim(), x: +e.getAttribute('x'), y: +e.getAttribute('y'), e, cls: e.closest('[class]')?.getAttribute('class') || '' }));
-    let notes = texts.filter(t => /^b\d+($| )/.test(t.cls) && !t.cls.includes('lyrics') && /^[0-7]$/.test(t.s) && mine(t.y))
+    const raw = texts.filter(t => /^b\d+($| )/.test(t.cls) && !t.cls.includes('lyrics') && /^[0-7]$/.test(t.s) && mine(t.y))
       .map(t => ({ x: t.x, y: t.y, d: +t.s, id: t.cls.split(' ')[0], size: parseFloat(t.e.style.fontSize) || 11.2 }));
-    // 按字号推算页面缩放比例，所有几何阈值都随之缩放
-    const size = notes.map(n => n.size).sort((a, b) => a - b)[notes.length >> 1] || 11.2, k = size / 11.2;
-    notes = notes.filter(n => n.size > size * .8); // 倚音是小号数字，练唱时忽略
+    // 同一个 b+数字 分组里有多个上下叠放的数字时是钢琴和弦，取最上面的主旋律音
+    const groups = new Map();
+    for (const n of raw) (groups.get(n.id) || groups.set(n.id, []).get(n.id)).push(n);
+    const singles = [...groups.values()].filter(g => g.length === 1).map(g => g[0]);
+    // 按单音字号推算页面缩放比例，避免和弦小号数字拉偏基准
+    const sizePool = singles.length ? singles : raw;
+    const size = sizePool.map(n => n.size).sort((a, b) => a - b)[sizePool.length >> 1] || 11.2, k = size / 11.2;
+    let notes = [];
+    for (const g of groups.values()) {
+      if (g.length > 1) {
+        g.sort((a, b) => a.y - b.y);
+        const top = g[0];
+        top.baseY = g.at(-1).y;
+        top.nextY = g[1].y;
+        notes.push(top);
+      } else if (g[0].size > size * .8) { // 倚音是单独的小号数字，练唱时忽略
+        notes.push(g[0]);
+      }
+    }
     const ids = new Set(notes.map(n => n.id));
     const lyrics = {}, marks = [], lines = [], octDots = [], barlines = [], thick = [], dashes = [], brackets = [], curves = [];
     for (const t of texts) {
@@ -83,12 +99,20 @@
     }));
     notes.sort((a, b) => a.x - b.x);
     for (const n of notes) {
-      const under = new Set(lines.filter(([a, y, b]) => a <= n.x + .2 * k && b > n.x + k && y > n.y && y - n.y < 9 * k).map(l => Math.round(l[1] * 10))).size;
+      const baseY = n.baseY ?? n.y;
+      const under = new Set(lines.filter(([a, y, b]) => a <= n.x + .2 * k && b > n.x + k && y > baseY && y - baseY < 9 * k).map(l => Math.round(l[1] * 10))).size;
       let dotted = 0; n.oct = 0; n.acc = 0;
       for (const p of octDots) {
         if (repeatDots.has(p) || p.id !== n.id) continue; // 点画在所属音符的分组里，倚音的点不会混进来
-        if (Math.abs(p.x - n.x) < 2 * k) n.oct += p.y > n.y - 4 * k ? -1 : 1;
-        else if (p.x - n.x > 3 * k && p.x - n.x < 10 * k && Math.abs(p.y - (n.y - 4 * k)) < 4 * k) dotted++;
+        if (Math.abs(p.x - n.x) < 2 * k) {
+          if (n.nextY != null) {
+            if (p.y < n.y) n.oct += 1;
+            else if (p.y < n.nextY - 8.5 * k) n.oct -= 1;
+          } else {
+            n.oct += p.y > n.y - 4 * k ? -1 : 1;
+          }
+        }
+        else if (p.x - n.x > 3 * k && p.x - n.x < 10 * k && Math.abs(p.y - (baseY - 4 * k)) < 4 * k) dotted++;
       }
       n.dur = DIV / 2 ** under * (2 - 1 / 2 ** dotted);
     }
@@ -105,7 +129,7 @@
     }
     for (const a of accidentals) {
       const n = notes.find(n => n.id === owner(a.e));
-      if (n) n.acc = { '\ue260': -1, '\ue261': 0, '\ue262': 1 }[a.s];
+      if (n && (n.nextY == null || Math.abs(a.y - n.y) < 5 * k)) n.acc = { '\ue260': -1, '\ue261': 0, '\ue262': 1 }[a.s];
     }
     brackets.sort((a, b) => a[0] - b[0]);
     for (let i = 0; i + 1 < brackets.length; i += 2)
@@ -217,7 +241,7 @@
     } else warnings.push('没读到推荐音域，请核对八度');
 
     return {
-      title: doc.title.replace(/ 吉他弹唱谱$/, '').trim() || '未命名曲谱',
+      title: doc.title.replace(/ (?:吉他弹唱谱|钢琴独奏谱|尤克里里弹唱谱)$/, '').trim() || '未命名曲谱',
       // 按钮上是弹唱谱的速度；旁边带“原64”时那是原曲速度，优先用它
       bpm: +(/原\s*(\d+(?:\.\d+)?)/.exec(doc.querySelector('button[name=tempo]')?.textContent)?.[1]
         || parseFloat(doc.querySelector('button[name=tempo] .value')?.textContent)) || 70,
