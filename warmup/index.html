@@ -44,6 +44,73 @@ html,body{margin:0;height:100%;background:#1e2327;color:#e8ecf0;font:14px system
 #overview{display:flex;align-items:center;gap:6px;padding:6px 12px;background:#202529;border-bottom:1px solid #30373e;overflow-x:auto;scrollbar-width:thin;z-index:3;flex-wrap:wrap;row-gap:5px}
 .ov-bar{display:flex;align-items:center;gap:2px;padding-right:6px;margin-right:2px;border-right:1px solid #3e4750}
 .ov-bar:last-child{border-right:0;margin-right:0;padding-right:0}
+
+/* AB 选段弹窗（sightsing 简谱排版 + warmup 深色配色） */
+#ab-modal{position:fixed;inset:0;z-index:8;background:#0b0e11c8;display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(4px)}
+#ab-modal[hidden]{display:none}
+#ab-sheet{--ink:#e8ecf0;--muted:#8fa0ab;--surface:#262c31;--paper:#1e2327;--green:#2ec4b6;--border:#364049;--amber:#f59e0b;width:min(1040px,100%);max-height:min(86vh,820px);display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border:1px solid #3c464f;border-radius:14px;box-shadow:0 16px 48px #000b;overflow:hidden;font:15px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+#ab-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;background:#242a2e;border-bottom:1px solid #323940;flex-wrap:wrap}
+#ab-head h3{margin:0;font-size:17px;font-weight:700;color:var(--ink)}
+#ab-tip{font-size:13px;color:#fbbf24;margin-left:10px;font-weight:500}
+#ab-actions{display:flex;align-items:center;gap:8px}
+#ab-actions button{border:1px solid #3f4952;background:#2b3136;color:#cbd5df;border-radius:9px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+#ab-actions button:hover{border-color:var(--green);color:#fff}
+#ab-clear{border-color:#f59e0b99!important;background:#f59e0b2e!important;color:#fde68a!important}
+#ab-body{flex:1;overflow-y:auto;padding:14px 18px 24px;-webkit-overflow-scrolling:touch;user-select:text;-webkit-user-select:text}
+#ab-body .section{margin:19px 0 9px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:#5eead4}
+#ab-body .section:first-child{margin-top:4px}
+#ab-body .section::after{content:"";height:1px;background:#323940;flex:1}
+#ab-body .measuregrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#ab-body .measure{position:relative;display:block;width:100%;min-width:0;padding:10px 12px 15px;text-align:left;font-weight:400;font-family:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:13px;cursor:pointer;transition:border-color .1s,background-color .1s}
+#ab-body .measure:hover{border-color:#5eead4aa;background:#2b3238}
+#ab-body .measure.cur{border-color:var(--green);box-shadow:inset 0 0 0 1px #2ec4b666;background:#176c6033}
+#ab-body .measure.pick,#ab-body .measure.in{border-color:var(--amber);background:#f59e0b22}
+#ab-body .measure.part{border-color:var(--amber)}
+#ab-body .measurehead{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px;border-radius:6px;padding:1px 4px;margin:-1px -4px 5px}
+#ab-body .measurehead b{color:#5eead4}
+#ab-body .measure.pick .measurehead,#ab-body .measure.in .measurehead,#ab-body .measure.part .measurehead{color:#fde68a}
+#ab-body .scoreline{display:flex;align-items:stretch;gap:4px}
+#ab-body .scoreline.marked{margin-top:14px}
+#ab-body .cell{flex:var(--w);min-width:0;position:relative;text-align:center;padding:0 3px 2px;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;transition:background-color .08s,box-shadow .08s}
+#ab-body .cell.ab-hit{cursor:pointer}
+#ab-body .cell.ab-hit:hover{background:#5eead426;box-shadow:inset 0 0 0 1px #5eead488}
+#ab-body .cell.ab-in{background:#f59e0b38}
+#ab-body .cell.ab-pick{background:#f59e0b66;box-shadow:inset 0 0 0 1.5px #fbbf24}
+#ab-body .symbol{font:700 26px/36px Arial,sans-serif;position:relative;display:inline-block;min-width:16px;margin-top:8px;margin-bottom:18px}
+#ab-body .oct{position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:2px}
+#ab-body .oct i{width:4px;height:4px;border-radius:50%;background:currentColor}
+#ab-body .oct.high{bottom:30px}
+#ab-body .oct.low{top:29px}
+#ab-body .oct.low.l1{top:35px}
+#ab-body .oct.low.l2{top:39px}
+#ab-body .oct.low.l3{top:43px}
+#ab-body .duration-dot{position:absolute;left:100%;font-size:20px;line-height:36px}
+#ab-body .acc{position:absolute;font:600 12px Arial;left:-8px;top:2px}
+#ab-body .lyric{display:block;font:17px/26px system-ui,-apple-system,"PingFang SC",sans-serif;height:26px;white-space:nowrap;color:#b8c4cf}
+#ab-body .beamgroup{display:flex;position:relative;flex:var(--w);min-width:0}
+#ab-body .beamgroup .cell{flex:var(--w)}
+#ab-body .beamgroup::after,#ab-body .cell.beam::after{content:"";position:absolute;height:2px;background:currentColor;top:39px;pointer-events:none}
+#ab-body .beamgroup::after{left:calc(var(--first)*100% - 9px);right:calc(var(--last)*100% - 9px)}
+#ab-body .cell.beam::after{left:calc(50% - 9px);width:18px}
+#ab-body .beam2,#ab-body .beam3{position:absolute;top:43px;left:calc(50% - 9px);right:calc(50% - 9px);height:2px;background:currentColor}
+#ab-body .beam3{top:47px}
+#ab-body .join-left{left:0}
+#ab-body .join-right{right:0}
+#ab-body .tuplet{display:flex;gap:4px;position:relative;flex:var(--w);min-width:0}
+#ab-body .tuplet::before{content:"";position:absolute;left:8%;right:8%;top:-5px;height:6px;border:1.5px solid currentColor;border-bottom:0}
+#ab-body .tuplet::after{content:"3";position:absolute;left:50%;top:-12px;transform:translateX(-50%);padding:0 4px;background:var(--surface);font:italic 700 12px/14px Arial}
+#ab-body .measure.cur .tuplet::after{background:#1e3533}
+#ab-body .measure.pick .tuplet::after,#ab-body .measure.in .tuplet::after{background:#3a3123}
+#ab-body .ties{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#ab-body .ties path{fill:none;stroke:currentColor;stroke-width:1.5}
+#ab-body .check{color:#f87171;font-weight:600}
+@media(max-width:680px){
+  #ab-modal{padding:8px;align-items:flex-end}
+  #ab-sheet{max-height:82vh;border-radius:14px 14px 10px 10px}
+  #ab-body{padding:10px 12px 18px}
+  #ab-body .measuregrid{grid-template-columns:1fr}
+  #ab-body .symbol{font-size:24px}
+}
 .ov-n{position:relative;min-width:20px;height:26px;padding:0 3px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font:600 14px/1 ui-monospace,Menlo,monospace;color:#c9d3dc;background:transparent;border:1px solid transparent;cursor:pointer;transition:background-color .08s,border-color .08s,color .08s}
 .ov-n:hover{background:#2f373e;color:#fff}
 .ov-n.dash{color:#6f7d89;cursor:default;min-width:14px}
@@ -116,6 +183,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 #tb button:hover,#tb button:active{background:#ffffff1a}
 #pp{background:#176c60!important;width:48px!important;height:48px!important}
 #pp:hover{background:#1d8374!important}
+#tb #ab{width:auto;min-width:46px;height:32px;padding:0 11px;border-radius:16px;border:1px solid #3f4952;background:#2b3136;color:#cbd5df;font-size:12px;font-weight:600;white-space:nowrap}
+#tb #ab:hover{background:#353d44;border-color:#5b6670}
+#tb #ab[aria-pressed="true"]{background:#f59e0b33;border-color:#f59e0b;color:#fde68a}
+#tb #ab[hidden]{display:none}
 #prog{flex:1;max-width:300px;height:6px;background:#3a4147;border-radius:3px;overflow:hidden;cursor:pointer}
 #prog-fill{height:100%;width:0;background:#2ec4b6}
 .legend{display:flex;align-items:center;gap:10px;font-size:12px;color:#9aa7b3;white-space:nowrap}
@@ -271,9 +342,22 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
       <button id="rw" title="回到开头">⏮</button>
       <button id="pp" title="播放 / 暂停（空格）">▶</button>
       <button id="rp" title="重新开始">↻</button>
+      <button id="ab" type="button" aria-pressed="false" title="AB 循环：点起点和终点">AB</button>
     </div>
     <div id="tb-right">
       <span id="clock">0:00 / 0:00</span>
+    </div>
+  </div>
+  <div id="ab-modal" hidden role="dialog" aria-modal="true" aria-labelledby="ab-title">
+    <div id="ab-sheet">
+      <div id="ab-head">
+        <div><h3 id="ab-title" style="display:inline">AB 循环选段</h3><span id="ab-tip"></span></div>
+        <div id="ab-actions">
+          <button id="ab-clear" type="button" hidden>清除循环</button>
+          <button id="ab-close" type="button">关闭</button>
+        </div>
+      </div>
+      <div id="ab-body"></div>
     </div>
   </div>
 </div>
@@ -544,6 +628,471 @@ let selectedNote = null;
 const CUE_LEAD = 1; // 给 1 之后隔几拍开唱
 const CUE_FROM = (COUNT_IN - CUE_LEAD) * BEAT;
 let cueRolling = false, cuePlaying = false; // cueRolling：1 已响，谱面正滚向第一个音
+
+/* ---------- AB 循环（弹窗仿 sightsing 小节网格） ---------- */
+let abPicking = false, abPickA = null, abLoop = null;
+let abItems = []; // 弹窗中可选的小节 / 组：{ el, start, end, label }
+let abCells = []; // 弹窗中可选的音符/拍子：{ el, barIdx, start, end, labelStart, labelEnd }
+let abGap = false, abGapLeft = 0; // 播完 B 后停顿 1 拍换气（原 MP3 秒）
+
+function abFmtBeat(b) {
+  const n = Math.round((b + 1) * 100) / 100;
+  return Number.isInteger(n) ? String(n) : String(n).replace(/\.?0+$/, '');
+}
+
+function paintAb() {
+  const btn = $('ab');
+  if (!btn) return;
+  btn.hidden = isFree();
+  btn.setAttribute('aria-pressed', String(!!abLoop || abPicking));
+  if (abLoop) {
+    btn.textContent = abLoop.fromLabel === abLoop.toLabel
+      ? `AB ${abLoop.fromLabel} ✕`
+      : `AB ${abLoop.fromLabel}–${abLoop.toLabel} ✕`;
+    btn.title = '点击取消 AB 循环';
+  } else if (abPicking) {
+    btn.textContent = abPickA == null ? '选 A' : '选 B';
+    btn.title = '选择循环起止位置';
+  } else {
+    btn.textContent = 'AB';
+    btn.title = 'AB 循环：弹出简谱选段';
+  }
+  const tip = $('ab-tip');
+  if (tip) {
+    const hasCells = abCells.length > 0;
+    tip.textContent = abPickA == null
+      ? (hasCells ? '点小节框选整节，或点音符/拍子精确选起止；同一点循环该处' : '先点起点组，再点终点组；同一点为单组循环')
+      : `起点已选（${abPickA.label}），再点终点${hasCells ? '音符或小节' : '组'}`;
+  }
+  const clr = $('ab-clear');
+  if (clr) clr.hidden = !abLoop;
+  const eps = 0.005;
+  abItems.forEach((it, i) => {
+    const fullIn = !!abLoop && it.start >= abLoop.start - eps && it.end <= abLoop.end + eps;
+    const partIn = !!abLoop && !fullIn && it.end > abLoop.start + eps && it.start < abLoop.end - eps;
+    it.el.classList.toggle('pick', abPicking && abPickA?.kind === 'bar' && abPickA.idx === i);
+    it.el.classList.toggle('in', fullIn);
+    it.el.classList.toggle('part', partIn);
+  });
+  abCells.forEach(c => {
+    const isPick = abPicking && abPickA?.kind === 'cell' && abPickA.el === c.el;
+    const isIn = !!abLoop && c.end > abLoop.start + eps && c.start < abLoop.end - eps;
+    c.el.classList.toggle('ab-pick', isPick);
+    c.el.classList.toggle('ab-in', isIn);
+  });
+}
+
+function closeAbModal() {
+  $('ab-modal').hidden = true;
+  if (abPicking) {
+    abPicking = false;
+    abPickA = null;
+  }
+  paintAb();
+  updateBadge();
+}
+
+function clearAb() {
+  abPicking = false;
+  abPickA = null;
+  abLoop = null;
+  abGap = false;
+  abGapLeft = 0;
+  $('ab-modal').hidden = true;
+  paintAb();
+}
+
+function abEscape(s) {
+  return String(s).replace(/[&<>"']/g, k => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[k]));
+}
+// 以下简谱排版函数直接复用 sightsing/index.html
+const AB_TPB = 24;
+const AB_BASE = [0, 2, 4, 5, 7, 9, 11];
+const abTicks = n => Math.round(n.beats * AB_TPB);
+const abIsTriplet = n => n.tuplet === 3 || abTicks(n) % 3 !== 0;
+const abPitchAt = (bars, [i, j]) => {
+  const n = bars[i].notes[j];
+  return n && n.degree ? (bars[i].shift || 0) + AB_BASE[n.degree - 1] + 12 * (n.octave || 0) + (n.accidental || 0) : null;
+};
+const abTied = (bars, p, q) => {
+  const a = bars[p[0]]?.notes[p[1]], b = bars[q[0]]?.notes[q[1]];
+  return !!(a?.tieStart && b?.tieEnd && a.degree && b.degree && abPitchAt(bars, p) === abPitchAt(bars, q));
+};
+function abSlurEnd(bars, i, j) {
+  for (let b = i, k = j + 1; b < bars.length && b < i + 3; b++, k = 0)
+    for (; k < bars[b].notes.length; k++)
+      if (bars[b].notes[k].slurEnd) return [b, k];
+  return null;
+}
+function abTieNext(bars, i, j) {
+  const at = j + 1 < bars[i].notes.length ? [i, j + 1] : i + 1 < bars.length ? [i + 1, 0] : null;
+  return at && abTied(bars, [i, j], at) ? at : null;
+}
+function abTiePrev(bars, i, j) {
+  const at = j > 0 ? [i, j - 1] : i > 0 ? [i - 1, bars[i - 1].notes.length - 1] : null;
+  return at && abTied(bars, at, [i, j]) ? at : null;
+}
+function abTripletGroups(notes) {
+  const groups = []; let open = [], sum = 0, broken = false;
+  notes.forEach((n, j) => {
+    if (!abIsTriplet(n)) {
+      if (open.length) { groups.push(open); broken = true; open = []; sum = 0; }
+      return;
+    }
+    open.push(j); sum += abTicks(n);
+    if ([12, 24, 48, 96].includes(sum)) { groups.push(open); open = []; sum = 0; }
+  });
+  if (open.length) { groups.push(open); broken = true; }
+  return { groups, broken };
+}
+function abGlyphs(d) {
+  const a = [];
+  if (d === 1.5 || d === 0.75 || d === 0.375) return [{ dur: d, base: d / 1.5, dot: true, dash: false }];
+  let base = Math.min(1, d);
+  for (const v of [1, 0.5, 0.25, 0.125]) if (base >= v) { base = v; break; }
+  a.push({ dur: base, base, dot: false, dash: false });
+  d -= base;
+  while (d > 0.0001) {
+    const dur = Math.min(1, d);
+    a.push({ dur, base: dur, dot: false, dash: true });
+    d -= dur;
+  }
+  return a;
+}
+function abDrawTies(bars, els, cellRefs) {
+  const slurs = bars.flatMap((b, i) => b.notes.flatMap((n, j) => {
+    const to = n.slurStart && abSlurEnd(bars, i, j);
+    return to ? [[[i, j], to]] : [];
+  }));
+  els.forEach((el, i) => {
+    el.querySelector('.ties')?.remove();
+    const box = el.getBoundingClientRect();
+    if (!box.width) return;
+    const at = cell => {
+      const r = cell.querySelector('.symbol').getBoundingClientRect();
+      return { x: r.left + r.width / 2 - box.left - el.clientLeft, y: r.top - box.top - el.clientTop };
+    };
+    const paths = [], arc = (a, b, y) => 'M' + a + ' ' + y + 'Q' + (a + b) / 2 + ' ' + (y - 11) + ' ' + b + ' ' + y;
+    bars[i].notes.forEach((n, j) => {
+      const next = abTieNext(bars, i, j), prev = abTiePrev(bars, i, j);
+      const here = at(cellRefs[i][j][0].cell);
+      const y = here.y - (n.octave > 0 ? 3 + 6 * (n.octave - 1) : 0);
+      if (next) paths.push(next[0] === i ? arc(here.x, at(cellRefs[i][next[1]][0].cell).x, y) : arc(at(cellRefs[i][j].at(-1).cell).x, el.clientWidth - 2, y));
+      if (prev && prev[0] !== i) paths.push(arc(2, here.x, y));
+    });
+    slurs.forEach(([p, q]) => {
+      if (p[0] > i || q[0] < i) return;
+      const spot = ([b, j]) => at(cellRefs[b][j][0].cell);
+      const a = p[0] === i ? spot(p) : null, z = q[0] === i ? spot(q) : null;
+      const y = (a || z || { y: 20 }).y - 5;
+      paths.push('M' + (a ? a.x : 2) + ' ' + y + 'Q' + ((a ? a.x : 2) + (z ? z.x : el.clientWidth - 2)) / 2 + ' ' + (y - 13) + ' ' + (z ? z.x : el.clientWidth - 2) + ' ' + y);
+    });
+    if (paths.length) el.insertAdjacentHTML('beforeend', '<svg class="ties">' + paths.map(d => '<path d="' + d + '"/>').join('') + '</svg>');
+  });
+}
+
+let abLastRender = null;
+new ResizeObserver(() => {
+  if (!$('ab-modal').hidden && abLastRender) abDrawTies(abLastRender.bars, abLastRender.els, abLastRender.cellRefs);
+}).observe($('ab-body'));
+
+function abBuildBars(ex) {
+  if (isJp() && activeJpSong) {
+    const baseRoot = parseJpTonic(activeJpSong.tonic || 'C3') + jpShift;
+    const baseMeter = activeJpSong.meter || [4, 4];
+    const baseBpm = activeJpSong.bpm || curBpm;
+    return { title: activeJpSong.title, baseRoot, baseMeter, baseBpm, bars: activeJpSong.bars || [], isGroups: false };
+  }
+  if (ex.kind === 'groups' && parsed.groups) {
+    const bars = parsed.groups.map(g => ({
+      label: `${g.label} 组`,
+      itemLabel: g.label,
+      notes: (ex.pattern || []).map(p => ({ degree: Number(p.d), octave: 0, beats: p.dur, accidental: 0, lyric: '' })),
+    }));
+    return { title: ex.name, baseRoot: curRoot(), baseMeter: [4, 4], baseBpm: curBpm, bars, isGroups: true };
+  }
+  const clean = presetOf(ex).score.replace(/\//g, '');
+  const bars = clean.split('|').filter(Boolean).map(barStr => {
+    const notes = [];
+    for (const tok of barStr.trim().split(/\s+/)) {
+      if (tok === '-') {
+        if (notes.length) notes[notes.length - 1].beats += 1;
+      } else {
+        notes.push({
+          degree: Number(tok[0]),
+          octave: tok.split("'").length - tok.split(',').length,
+          beats: 1,
+          accidental: 0,
+          lyric: '',
+        });
+      }
+    }
+    return { notes };
+  });
+  return { title: presetOf(ex).name, baseRoot: curRoot(), baseMeter: [4, 4], baseBpm: curBpm, bars, isGroups: false };
+}
+
+function renderAbModal() {
+  const body = $('ab-body');
+  body.replaceChildren();
+  abItems = [];
+  abCells = [];
+  const ex = EXERCISES[exIdx];
+  const { title, baseRoot, baseMeter, baseBpm, bars, isGroups } = abBuildBars(ex);
+  $('ab-title').textContent = `AB 选段 · ${title}`;
+  const curIdx = parsed.barBeats.findIndex((b, i) => i < parsed.barBeats.length - 1 && cursor < parsed.barBeats[i + 1] * BEAT);
+  const barRootOf = i => baseRoot + (bars[i].shift || 0);
+  const barMeterOf = i => bars[i].meter || baseMeter;
+  const barBpmOf = i => bars[i].bpm || baseBpm;
+  const beatGroupOf = i => {
+    const [top, bottom] = barMeterOf(i);
+    return bottom === 8 && top > 3 && top % 3 === 0 ? 1.5 : 4 / bottom;
+  };
+  const els = [], cellRefs = [];
+  let grid = null;
+
+  bars.forEach((b, i) => {
+    if (i === 0 || b.section) {
+      if (b.section) {
+        const h = document.createElement('h3');
+        h.className = 'section';
+        h.textContent = b.section;
+        body.append(h);
+      }
+      grid = document.createElement('div');
+      grid.className = 'measuregrid';
+      body.append(grid);
+    }
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'measure' + (i === curIdx ? ' cur' : '');
+    const label = b.itemLabel || String(i + 1);
+    el.setAttribute('aria-label', isGroups ? `${label} 组` : `第 ${i + 1} 小节`);
+
+    const header = document.createElement('div');
+    header.className = 'measurehead';
+    if (isGroups) {
+      header.innerHTML = `<span>${abEscape(b.label)}</span>`;
+    } else {
+      const before = i ? i - 1 : 0, changes = [];
+      if (i && barRootOf(i) !== barRootOf(before)) changes.push('转 1 = ' + nName(barRootOf(i)));
+      if (i && String(barMeterOf(i)) !== String(barMeterOf(before))) changes.push(barMeterOf(i).join('/') + ' 拍');
+      if (i && barBpmOf(i) !== barBpmOf(before)) changes.push('速度 ' + barBpmOf(i));
+      header.innerHTML = '<span>第 ' + (i + 1) + ' 小节' + (changes.length ? ' · <b>' + changes.join(' · ') + '</b>' : '') + '</span>' + (b.backing ? ' · ♪ 钢琴' : '') + (b.check ? '<span class="check" title="拍数或节奏可能有误">请核对</span>' : '');
+    }
+    el.append(header);
+
+    const line = document.createElement('div');
+    line.className = 'scoreline';
+    el.append(line);
+    grid.append(el);
+    els.push(el);
+    cellRefs.push([]);
+
+    const units = [];
+    let pos = 0;
+    const { groups } = abTripletGroups(b.notes), groupOf = [];
+    groups.forEach((g, k) => g.forEach(j => groupOf[j] = k));
+    if (groups.length || b.notes.some((n, j) => n.slurStart || n.slurEnd || abTieNext(bars, i, j) || abTiePrev(bars, i, j))) line.classList.add('marked');
+
+    b.notes.forEach((n, j) => {
+      const cells = [];
+      let offset = 0;
+      const triplet = abIsTriplet(n), written = abTicks(n) * (triplet ? 1.5 : 1) / AB_TPB;
+      abGlyphs(written).forEach(g => {
+        const length = Math.round(g.dur * AB_TPB * (triplet ? 2 / 3 : 1));
+        const weight = Math.max(0.5, length / AB_TPB);
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.style.setProperty('--w', weight);
+        const low = (n.octave || 0) < 0 ? 'low' : 'high';
+        const level = g.base <= 0.125 ? 3 : g.base <= 0.25 ? 2 : g.base < 1 ? 1 : 0;
+        const dots = '<i></i>'.repeat(Math.abs(n.octave || 0));
+        const acc = ({ 1: '♯', 2: '𝄪', '-1': '♭', '-2': '𝄫' })[n.accidental] || '';
+        cell.innerHTML = '<span class="symbol">' + (!g.dash ? '<span class="acc">' + acc + '</span>' : '') + (g.dash ? '–' : n.degree) + (!g.dash && n.degree && dots ? '<span class="oct ' + low + ' l' + level + '">' + dots + '</span>' : '') + (g.dot ? '<span class="duration-dot">·</span>' : '') + '</span><div class="lyric">' + (!g.dash ? abEscape(n.lyric === '_' ? '—' : (n.lyric || '')) : '') + '</div>';
+        for (let l = 2; !g.dash && l <= level; l++) {
+          const beam = document.createElement('span');
+          beam.className = 'beam' + l;
+          cell.append(beam);
+        }
+        units.push({ cell, g, pos, len: length, weight, group: groupOf[j] });
+        cells.push({ cell, offset });
+        pos += length;
+        offset += length;
+      });
+      cellRefs[i].push(cells);
+    });
+
+    const unit = Math.round(beatGroupOf(i) * AB_TPB), beatOf = u => Math.floor(u.pos / unit);
+    let parent = line;
+    for (let k = 0; k < units.length;) {
+      const u = units[k];
+      if (u.group !== undefined && (k === 0 || units[k - 1].group !== u.group)) {
+        parent = document.createElement('div');
+        parent.className = 'tuplet';
+        parent.style.setProperty('--w', units.filter(v => v.group === u.group).reduce((s, v) => s + v.weight, 0));
+        line.append(parent);
+      } else if (u.group === undefined) {
+        parent = line;
+      }
+      if (u.g.base >= 1 || u.g.dash) { parent.append(u.cell); k++; continue; }
+      const group = [u];
+      let end = k + 1;
+      while (end < units.length && units[end].group === u.group && units[end].g.base < 1 && !units[end].g.dash && beatOf(units[end]) === beatOf(u)) {
+        group.push(units[end++]);
+      }
+      if (group.length === 1) {
+        u.cell.classList.add('beam');
+        parent.append(u.cell);
+      } else {
+        const wrap = document.createElement('div');
+        wrap.className = 'beamgroup';
+        const w = group.reduce((s, v) => s + v.weight, 0);
+        wrap.style.setProperty('--w', w);
+        wrap.style.setProperty('--first', u.weight / w / 2);
+        wrap.style.setProperty('--last', group.at(-1).weight / w / 2);
+        group.forEach((v, x) => {
+          for (const [side, other] of [['left', group[x - 1]], ['right', group[x + 1]]])
+            for (const ln of v.cell.querySelectorAll('.beam2,.beam3'))
+              if (other?.cell.querySelector('.' + ln.className.split(' ')[0])) ln.classList.add('join-' + side);
+          wrap.append(v.cell);
+        });
+        parent.append(wrap);
+      }
+      k = end;
+    }
+
+    const start = (parsed.barBeats[i] ?? 0) * BEAT;
+    const end = (parsed.barBeats[i + 1] ?? parsed.totalBeats) * BEAT;
+    const stretch = isGroups ? 1 : ((baseBpm || 1) / (barBpmOf(i) || baseBpm || 1));
+    if (!isGroups) {
+      units.forEach(u => {
+        const startBeat = u.pos / AB_TPB;
+        const endBeat = (u.pos + u.len) / AB_TPB;
+        const cStart = start + startBeat * stretch * BEAT;
+        const cEnd = start + endBeat * stretch * BEAT;
+        const labelStart = `${label}:${abFmtBeat(startBeat)}`;
+        const labelEnd = `${label}:${abFmtBeat(endBeat)}`;
+        const cInfo = { el: u.cell, barIdx: i, start: cStart, end: cEnd, labelStart, labelEnd };
+        u.cell.classList.add('ab-hit');
+        u.cell.title = `第 ${label} 小节 · 第 ${abFmtBeat(startBeat)} 拍起`;
+        u.cell.onclick = ev => {
+          ev.stopPropagation();
+          pickAbPoint({ kind: 'cell', idx: i, el: u.cell, start: cStart, end: cEnd, label: labelStart, labelEnd });
+        };
+        abCells.push(cInfo);
+      });
+    }
+    el.onclick = () => pickAbPoint({ kind: 'bar', idx: i, el, start, end, label, labelEnd: label });
+    abItems.push({ el, start, end, label });
+  });
+
+  abLastRender = { bars, els, cellRefs };
+  paintAb();
+  requestAnimationFrame(() => {
+    abDrawTies(bars, els, cellRefs);
+    const targetIdx = abLoop ? abLoop.fromIdx : curIdx;
+    if (targetIdx >= 0 && abItems[targetIdx]) abItems[targetIdx].el.scrollIntoView({ block: 'center' });
+  });
+}
+
+function toggleAb() {
+  if (isFree()) return;
+  if (abLoop) {
+    clearAb();
+    updateBadge();
+    return;
+  }
+  if (abPicking) {
+    closeAbModal();
+    return;
+  }
+  pause();
+  abPicking = true;
+  abPickA = null;
+  abGap = false;
+  $('ab-modal').hidden = false;
+  renderAbModal();
+  updateBadge();
+}
+
+function seekToAbStart(clearAll = false) {
+  if (!abLoop) return;
+  stopSlice();
+  cancelCue();
+  abGap = false;
+  abGapLeft = 0;
+  cursor = abLoop.start;
+  if (clearAll) {
+    hist = [];
+    okFrames = 0;
+    totalFrames = 0;
+    clearOverviewMarks();
+    clearTakeRec();
+  } else {
+    hist = hist.filter(p => p.t < abLoop.start - 0.01 || p.t > abLoop.end + 0.01);
+    for (const n of parsed.notes) {
+      if (n.start >= abLoop.start - 0.01 && n.end <= abLoop.end + 0.01) {
+        n.stableDiffs = [];
+        if (n.ovEl) n.ovEl.classList.remove('ok', 'off', 'past', 'active');
+      }
+    }
+    stopTakeRec();
+  }
+  const firstN = parsed.notes.find(n => n.end > abLoop.start + 0.01);
+  if (firstN && (firstN.midi < lo + 2 || firstN.midi > lo + SPAN - 2)) {
+    targetLo = clampLo(firstN.midi - SPAN / 2);
+    lo = targetLo;
+  }
+  if (!byPiano() && !isFree()) {
+    try { audio.currentTime = Math.min(cursor, isFinite(audio.duration) ? audio.duration : cursor); } catch {}
+  }
+  updateClock();
+}
+
+function pickAbPoint(pt) {
+  if (!abPicking || !pt) return;
+  if (abPickA == null) {
+    abPickA = pt;
+    paintAb();
+    updateBadge();
+    return;
+  }
+  const a = abPickA, b = pt;
+  const first = a.start <= b.start ? a : b;
+  const last = a.start <= b.start ? b : a;
+  const fromLabel = first.label;
+  const toLabel = last.kind === 'cell' ? last.labelEnd : last.label;
+  abLoop = {
+    fromIdx: Math.min(a.idx, b.idx),
+    toIdx: Math.max(a.idx, b.idx),
+    fromLabel,
+    toLabel,
+    start: first.start,
+    end: Math.max(first.end, last.end),
+  };
+  abPicking = false;
+  abPickA = null;
+  abGap = false;
+  $('ab-modal').hidden = true;
+  selectedNote = null;
+  $('cmp').classList.remove('show');
+  seekToAbStart(true);
+  paintAb();
+  updateBadge();
+  play();
+}
+
+function enterAbGap() {
+  if (!abLoop || abGap) return;
+  abGap = true;
+  abGapLeft = BEAT;
+  cursor = abLoop.end;
+  stopTakeRec();
+  if (byPiano()) stopJpAudio();
+  else audio.pause();
+  updateBadge();
+}
 
 function cancelCue() {
   cueRolling = false;
@@ -927,6 +1476,7 @@ function applyJpSelection(val) {
   freeReview = false;
   selectedNote = null;
   $('cmp').classList.remove('show');
+  clearAb();
   cursor = 0;
   hist = [];
   remoteHist = [];
@@ -971,6 +1521,7 @@ function applyJpShift(next) {
   parsed = parseJianpuSong(activeJpSong, jpShift);
   selectedNote = null;
   $('cmp').classList.remove('show');
+  clearAb();
   hist = [];
   okFrames = 0;
   totalFrames = 0;
@@ -1045,10 +1596,12 @@ function renderOverview(ex) {
       };
       root.append(el);
     }
+    paintAb();
     return;
   }
   if (ex.kind === 'free') {
     root.innerHTML = '<span class="ov-lbl">自由录唱模式：右上可选择内置简谱提前载入目标音；不选则纯自由录唱（▶ 录唱 / ⏸ 结束并可回放 / ↻ 重录）</span>';
+    paintAb();
     return;
   }
   root.innerHTML = '';
@@ -1069,6 +1622,7 @@ function renderOverview(ex) {
       g.note.stableDiffs = [];
       root.append(el);
     }
+    paintAb();
     return;
   }
 
@@ -1095,6 +1649,7 @@ function renderOverview(ex) {
     }
     root.append(barEl);
   }
+  paintAb();
 }
 
 function clearOverviewMarks() {
@@ -1277,6 +1832,7 @@ function selectExercise(i, autoPlay = false) {
   freeReview = false;
   selectedNote = null;
   $('cmp').classList.remove('show');
+  clearAb();
   cursor = 0;
   hist = [];
   remoteHist = [];
@@ -1354,7 +1910,10 @@ function play() {
   if (!started) return;
   if (isFree()) { startPlaybackNow(); return; }
   if (cuePlaying) { cancelCue(); cursor = 0; $('pp').textContent = '▶'; updateBadge(); return; }
-  if (cursor >= parsed.duration - 0.05) {
+  if (abPicking) { abPicking = false; abPickA = null; paintAb(); }
+  if (abLoop && (cursor < abLoop.start - 0.05 || cursor >= abLoop.end - 0.05)) {
+    seekToAbStart(false);
+  } else if (!abLoop && cursor >= parsed.duration - 0.05) {
     cursor = 0;
     hist = [];
     okFrames = 0;
@@ -1364,7 +1923,7 @@ function play() {
   }
   selectedNote = null;
   $('cmp').classList.remove('show');
-  if (cursor <= 0.05 && $('cue').checked && EXERCISES[exIdx].kind !== 'groups' && !isJp()) {
+  if (!abLoop && cursor <= 0.05 && $('cue').checked && EXERCISES[exIdx].kind !== 'groups' && !isJp()) {
     cuePlaying = true;
     $('pp').textContent = '⏸';
     updateBadge();
@@ -1383,6 +1942,8 @@ function play() {
 
 function pause() {
   cancelCue();
+  abGap = false;
+  abGapLeft = 0;
   playing = false;
   $('pp').textContent = '▶';
   audio.pause();
@@ -1403,6 +1964,12 @@ function pause() {
 
 function restart() {
   pause();
+  if (abLoop) {
+    seekToAbStart(true);
+    updateBadge();
+    play();
+    return;
+  }
   clearTakeRec();
   freeDur = 0;
   freeReview = false;
@@ -1447,11 +2014,17 @@ $('rw').onclick = () => {
   updateBadge();
 };
 $('rp').onclick = restart;
+$('ab').onclick = toggleAb;
+$('ab-close').onclick = closeAbModal;
+$('ab-clear').onclick = () => { clearAb(); updateBadge(); };
+$('ab-modal').onclick = e => { if (e.target === $('ab-modal')) closeAbModal(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ab-modal').hidden) closeAbModal(); });
 $('bgm').onchange = () => {
   audio.muted = !$('bgm').checked;
   if (playing && byPiano()) startJpAudio();
 };
 audio.addEventListener('ended', () => {
+  if (abLoop && playing) { enterAbGap(); return; }
   stopTakeRec();
   pause();
   cursor = parsed.duration;
@@ -1590,6 +2163,16 @@ function updateBadge() {
     else if (freeReview) { b.textContent = `已录 ${fmtTime(freeDur)} · 点 ▶ 回放 / ↻ 重录`; b.className = 'ok'; }
     else if (remotePlaying) { b.textContent = `🔗 已联动 ${remoteTitle} · 唱即可对比`; b.className = 'ok'; }
     else { b.textContent = micReady ? '自由模式 · 点 ▶ 开始录唱' : '预览模式（未开麦）'; }
+    return;
+  }
+  if (abPicking) {
+    b.textContent = abPickA == null ? 'AB 选段：点起点音符或小节' : 'AB 选段：点终点音符或小节';
+    b.className = 'warn';
+    return;
+  }
+  if (abGap) {
+    b.textContent = '换气…';
+    b.className = 'warn';
     return;
   }
   if (cuePlaying) {
@@ -1798,6 +2381,27 @@ function draw() {
     }
   }
 
+  // AB 循环遮罩与起止线
+  if (abLoop) {
+    const ax = X(abLoop.start), bx = X(abLoop.end);
+    x.fillStyle = '#0f121588';
+    if (ax > kw) x.fillRect(kw, 0, Math.min(ax, w) - kw, h);
+    if (bx < w) x.fillRect(Math.max(bx, kw), 0, w - Math.max(bx, kw), h);
+    x.font = '700 11px ui-monospace,Menlo,monospace';
+    x.textBaseline = 'top';
+    for (const [px, lbl] of [[ax, 'A'], [bx, 'B']]) {
+      if (px < kw - 16 || px > w + 16) continue;
+      x.fillStyle = '#f59e0b';
+      x.fillRect(px - 1, 0, 2, h);
+      x.fillRect(px - 1, 0, 16, 16);
+      x.fillStyle = '#1e2327';
+      x.textAlign = 'center';
+      x.fillText(lbl, px + 7, 3);
+    }
+    x.textAlign = 'left';
+    x.textBaseline = 'middle';
+  }
+
   // 目标音块（从右边滚向中线）
   for (const n of parsed.notes) {
     const x0 = X(n.start) + 2;
@@ -1837,12 +2441,12 @@ function draw() {
     x.strokeStyle = stroke;
     x.stroke();
 
-    // 在音块内直接画简谱数字（含高低八度点）
-    if (bw > 18) {
+    // 在音块内直接画简谱数字（含高低八度点）；手机上速度快时音块很窄，字号跟着缩小
+    if (x1 - x0 >= 8) {
       const tx = x0 + Math.min(20, bw / 2);
       const ty = Y(n.midi);
       x.fillStyle = isPast ? '#ffffff88' : '#ffffff';
-      x.font = `700 ${Math.round(Math.min(18, Math.max(12, bh * 0.62)))}px ui-monospace,Menlo,monospace`;
+      x.font = `700 ${Math.round(Math.min(18, Math.max(12, bh * 0.62), bw * 1.2))}px ui-monospace,Menlo,monospace`;
       x.textAlign = 'center';
       x.textBaseline = 'middle';
       x.fillText(n.deg, tx, ty + 0.5 + Math.sign(n.oct) * bh * 0.08); // 给八度点让出位置
@@ -1936,7 +2540,19 @@ function frame(now) {
 
   // 更新播放位置
   if (playing) {
-    if (isFree()) {
+    if (abGap) {
+      abGapLeft -= dt * rate();
+      if (abGapLeft <= 0) {
+        seekToAbStart(false);
+        startTakeRec();
+        if (byPiano()) startJpAudio();
+        else {
+          audio.muted = !$('bgm').checked;
+          try { audio.currentTime = Math.min(cursor, isFinite(audio.duration) ? audio.duration : cursor); } catch {}
+          audio.play().catch(() => {});
+        }
+      }
+    } else if (isFree()) {
       if (freeReview) {
         if (!recAu.paused && isFinite(recAu.currentTime)) cursor = Math.min(freeDur, recAu.currentTime);
         else cursor += dt;
@@ -1946,15 +2562,18 @@ function frame(now) {
       }
     } else if (byPiano()) {
       if (!pianoLoading) cursor += dt * rate();
-      if (cursor >= parsed.duration) {
+      if (abLoop && cursor >= abLoop.end) enterAbGap();
+      else if (cursor >= parsed.duration) {
         cursor = parsed.duration;
         pause();
       }
     } else if ($('bgm').checked && !audio.paused && audio.readyState >= 2 && isFinite(audio.currentTime)) {
       cursor = audio.currentTime;
+      if (abLoop && cursor >= abLoop.end) enterAbGap();
     } else {
       cursor += dt * rate();
-      if (cursor >= parsed.duration) {
+      if (abLoop && cursor >= abLoop.end) enterAbGap();
+      else if (cursor >= parsed.duration) {
         cursor = parsed.duration;
         pause();
       }
