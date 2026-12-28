@@ -255,6 +255,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 }
 /* 音准表不显示（元素保留，脚本仍在更新它） */
 #meter{display:none}
+.beatlights{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}
+.beatlight{width:10px;height:10px;background:#2f373e;border:1px solid #4c5761;border-radius:50%;transition:background .05s}
+.beatlight:first-child{border:1.5px solid #5eead4aa}
+.beatlight.on{background:#2ec4b6;border-color:#2ec4b6;box-shadow:0 0 0 2px #2ec4b644}
+.beatlight.on:first-child{background:#f59e0b;border-color:#f59e0b;box-shadow:0 0 0 2px #f59e0b44}
+.beatlights[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -270,6 +276,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
     <label id="key-box" class="opt" style="display:none" title="移调（与简谱视唱相同）">1 = <select id="key-sel" aria-label="移调（1 = ?）"></select></label>
     <label class="opt" title="外放可能会被麦克风收进去干扰检测，建议戴耳机"><input type="checkbox" id="bgm" checked> 伴奏</label>
     <label class="opt" title="在预备四拍前先响一声基准音（1）"><input type="checkbox" id="cue" checked> 先给1</label>
+    <label class="opt" title="播放时按拍子敲击提示"><input type="checkbox" id="metronome"> 节拍器</label>
+    <label class="opt" title="开始播放前先敲一小节预备拍"><input type="checkbox" id="countIn"> 一小节预备拍</label>
+    <span id="beatLights" class="beatlights" hidden aria-label="节拍位置"></span>
     <label class="opt" id="mon-wrap" style="display:none" title="实时把人声输出到耳机（外放会啸叫，请戴耳机）"><input type="checkbox" id="mon"> 耳返</label>
     <select id="jp-sel" style="display:none" aria-label="选择简谱曲目">
       <option value="">纯自由（无曲谱）</option>
@@ -628,6 +637,190 @@ let selectedNote = null;
 const CUE_LEAD = 1; // 给 1 之后隔几拍开唱
 const CUE_FROM = (COUNT_IN - CUE_LEAD) * BEAT;
 let cueRolling = false, cuePlaying = false; // cueRolling：1 已响，谱面正滚向第一个音
+
+/* ---------- 节拍器 & 一小节预备拍（与 sightsing 相同音色） ---------- */
+let metSources = [];
+let metLastKey = '';
+let countInActive = false, countInId = 0, countInTimers = [], countInIdx = 0, countInTotal = 4;
+
+function clickBeatAt(c, t, strong) {
+  if (!c) return;
+  try {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(strong ? 1550 : 1050, t);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(strong ? 0.16 : 0.095, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.043);
+    o.connect(g).connect(c.destination);
+    o.start(t);
+    o.stop(t + 0.045);
+    metSources.push(o);
+    if (metSources.length > 24) metSources = metSources.slice(-12);
+  } catch {}
+}
+
+function clickBeat(strong) {
+  const c = getAC();
+  if (c.state !== 'running') return;
+  clickBeatAt(c, c.currentTime, strong);
+}
+
+function stopMetSounds() {
+  for (const o of metSources) { try { o.stop(); } catch {} }
+  metSources = [];
+}
+
+function curMeterInfo(atCursor = cursor) {
+  if (isJp() && activeJpSong) {
+    const bars = activeJpSong.bars || [];
+    const curBeat = atCursor / BEAT;
+    let bi = 0;
+    for (let i = 0; i < parsed.barBeats.length - 1; i++) {
+      if (curBeat >= parsed.barBeats[i] - 0.001) bi = i;
+      else break;
+    }
+    const bar = bars[bi] || bars[0] || {};
+    const [top, bottom] = bar.meter || activeJpSong.meter || [4, 4];
+    const unit = bottom === 8 && top > 3 && top % 3 === 0 ? 1.5 : 4 / bottom;
+    const beats = Math.max(1, Math.round(top * 4 / bottom / unit));
+    const stretch = (activeJpSong.bpm || 1) / (bar.bpm || activeJpSong.bpm || 1);
+    return { beats, beatSec: unit * (60 / curBpm) * stretch };
+  }
+  return { beats: 4, beatSec: 60 / curBpm };
+}
+
+function setupBeatLights(count = curMeterInfo().beats) {
+  const box = $('beatLights');
+  if (!box) return;
+  const show = $('metronome')?.checked || $('countIn')?.checked;
+  box.hidden = !show;
+  if (box.children.length === count) return;
+  box.replaceChildren();
+  for (let i = 0; i < count; i++) {
+    const dot = document.createElement('span');
+    dot.className = 'beatlight';
+    box.append(dot);
+  }
+}
+
+function flashBeatLight(idx) {
+  const box = $('beatLights');
+  if (!box || box.hidden) return;
+  [...box.children].forEach((dot, i) => dot.classList.toggle('on', i === idx));
+}
+
+function cancelCountIn() {
+  countInId++;
+  countInActive = false;
+  countInIdx = 0;
+  for (const id of countInTimers) clearTimeout(id);
+  countInTimers = [];
+  stopMetSounds();
+  flashBeatLight(-1);
+}
+
+function runCountIn(onDone) {
+  cancelCountIn();
+  const id = countInId;
+  const { beats, beatSec } = curMeterInfo(cursor);
+  setupBeatLights(beats);
+  countInActive = true;
+  countInTotal = beats;
+  countInIdx = 0;
+  $('pp').textContent = '⏸';
+  updateBadge();
+  const c = getAC();
+  c.resume().catch(() => {}).then(() => {
+    if (!countInActive || id !== countInId) return;
+    const t0 = c.currentTime + 0.05;
+    for (let j = 0; j < beats; j++) {
+      clickBeatAt(c, t0 + j * beatSec, j === 0);
+      countInTimers.push(setTimeout(() => {
+        if (!countInActive || id !== countInId) return;
+        countInIdx = j + 1;
+        flashBeatLight(j);
+        updateBadge();
+      }, Math.max(0, (0.05 + j * beatSec) * 1000)));
+    }
+    countInTimers.push(setTimeout(() => {
+      if (!countInActive || id !== countInId) return;
+      countInActive = false;
+      countInTimers = [];
+      flashBeatLight(-1);
+      onDone();
+    }, Math.max(0, (0.05 + beats * beatSec) * 1000)));
+  });
+}
+
+function tickMetronome() {
+  if (!playing || abGap || pianoLoading || !$('metronome')?.checked) return;
+  if (isFree()) {
+    if (freeReview) return;
+    const beatSec = 60 / curBpm;
+    const idx = Math.floor(cursor / beatSec);
+    const key = 'f:' + idx;
+    if (idx >= 0 && key !== metLastKey) {
+      metLastKey = key;
+      const bInBar = ((idx % 4) + 4) % 4;
+      clickBeat(bInBar === 0);
+      setupBeatLights(4);
+      flashBeatLight(bInBar);
+    }
+    return;
+  }
+  const curBeat = cursor / BEAT;
+  if (isJp() && parsed.beatLines?.length > 1) {
+    // 在 parsed.beatLines 中找当前已跨过的拍子线
+    let lo = 0, hi = parsed.beatLines.length - 1, found = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (parsed.beatLines[mid] <= curBeat + 0.002) { found = mid; lo = mid + 1; }
+      else hi = mid - 1;
+    }
+    if (found < 0 || found >= parsed.beatLines.length - 1) return;
+    const bTime = parsed.beatLines[found];
+    const key = 'j:' + found;
+    if (key === metLastKey) return;
+    metLastKey = key;
+    // 找所属小节，判断是否强拍（小节第一拍）
+    let bi = 0;
+    for (let i = 0; i < parsed.barBeats.length - 1; i++) {
+      if (bTime >= parsed.barBeats[i] - 0.005) bi = i;
+      else break;
+    }
+    let firstInBar = found;
+    while (firstInBar > 0 && parsed.beatLines[firstInBar - 1] >= parsed.barBeats[bi] - 0.005) firstInBar--;
+    const bInBar = found - firstInBar;
+    const { beats } = curMeterInfo(bTime * BEAT + 0.01);
+    setupBeatLights(beats);
+    clickBeat(bInBar === 0);
+    flashBeatLight(bInBar % beats);
+    return;
+  }
+  // 音程 / 音阶组：按 barBeats 计算强弱拍
+  const idx = Math.floor(curBeat + 0.002);
+  const key = 'g:' + idx;
+  if (idx < 0 || key === metLastKey) return;
+  metLastKey = key;
+  let bi = 0;
+  for (let i = 0; i < parsed.barBeats.length - 1; i++) {
+    if (curBeat >= parsed.barBeats[i] - 0.005) bi = i;
+    else break;
+  }
+  const barStart = parsed.barBeats[bi] ?? 0;
+  const bInBar = Math.max(0, Math.round(idx - barStart));
+  const strong = Math.abs(idx - barStart) < 0.05;
+  setupBeatLights(4);
+  clickBeat(strong);
+  flashBeatLight(bInBar % 4);
+}
+document.addEventListener('change', e => {
+  if (e.target.id === 'metronome' || e.target.id === 'countIn') {
+    setupBeatLights();
+    if (e.target.id === 'metronome' && !e.target.checked) { metLastKey = ''; flashBeatLight(-1); }
+  }
+});
 
 /* ---------- AB 循环（弹窗仿 sightsing 小节网格） ---------- */
 let abPicking = false, abPickA = null, abLoop = null;
@@ -1908,7 +2101,15 @@ function startPlaybackNow() {
 
 function play() {
   if (!started) return;
-  if (isFree()) { startPlaybackNow(); return; }
+  if (countInActive) { cancelCountIn(); $('pp').textContent = '▶'; updateBadge(); return; }
+  if (isFree()) {
+    if (!freeReview && $('countIn')?.checked) {
+      runCountIn(() => startPlaybackNow());
+      return;
+    }
+    startPlaybackNow();
+    return;
+  }
   if (cuePlaying) { cancelCue(); cursor = 0; $('pp').textContent = '▶'; updateBadge(); return; }
   if (abPicking) { abPicking = false; abPickA = null; paintAb(); }
   if (abLoop && (cursor < abLoop.start - 0.05 || cursor >= abLoop.end - 0.05)) {
@@ -1923,6 +2124,10 @@ function play() {
   }
   selectedNote = null;
   $('cmp').classList.remove('show');
+  if ($('countIn')?.checked && (abLoop || isJp() || EXERCISES[exIdx].kind === 'groups' || !$('cue').checked || cursor > 0.05)) {
+    runCountIn(() => startPlaybackNow());
+    return;
+  }
   if (!abLoop && cursor <= 0.05 && $('cue').checked && EXERCISES[exIdx].kind !== 'groups' && !isJp()) {
     cuePlaying = true;
     $('pp').textContent = '⏸';
@@ -1942,6 +2147,8 @@ function play() {
 
 function pause() {
   cancelCue();
+  cancelCountIn();
+  metLastKey = '';
   abGap = false;
   abGapLeft = 0;
   playing = false;
@@ -2156,6 +2363,11 @@ function updateClock() {
 function updateBadge() {
   const b = $('badge');
   b.className = '';
+  if (countInActive) {
+    b.textContent = countInIdx > 0 ? `预备拍 ${countInIdx} / ${countInTotal}` : '预备拍…';
+    b.className = 'warn';
+    return;
+  }
   if (isFree()) {
     const rTag = (remotePlaying && remoteTitle) ? ` · 🔗 ${remoteTitle}` : '';
     if (playing && !freeReview) { b.textContent = `● 录唱中 ${fmtTime(cursor)}${rTag}`; b.className = 'warn'; }
@@ -2543,6 +2755,7 @@ function frame(now) {
     if (abGap) {
       abGapLeft -= dt * rate();
       if (abGapLeft <= 0) {
+        metLastKey = '';
         seekToAbStart(false);
         startTakeRec();
         if (byPiano()) startJpAudio();
@@ -2584,6 +2797,7 @@ function frame(now) {
     cursor += dt * rate();
     if (cursor >= introSkip()) { cancelCue(); startPlaybackNow(); }
   }
+  tickMetronome();
 
   // 分析麦克风
   const rawM = (isFree() && freeReview) ? NaN : analyseMic(dt);
