@@ -1278,6 +1278,16 @@ function pickAbPoint(pt) {
 
 function enterAbGap() {
   if (!abLoop || abGap) return;
+  if ($('countIn')?.checked) {
+    // 每次 AB 循环重新开始前，如果勾选了一小节预备拍，都先来一次预备拍
+    playing = false;
+    metLastKey = '';
+    if (byPiano()) stopJpAudio();
+    else audio.pause();
+    seekToAbStart(false);
+    runCountIn(() => startPlaybackNow());
+    return;
+  }
   abGap = true;
   abGapLeft = BEAT;
   cursor = abLoop.end;
@@ -1888,7 +1898,7 @@ audio.webkitPreservesPitch = true;
 const getAC = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
 
 function applyBpm(next) {
-  curBpm = Math.max(36, Math.min(180, Math.round(next)));
+  curBpm = Math.max(30, Math.min(180, Math.round(next)));
   $('bpm-val').textContent = `${curBpm} BPM`;
   const r = rate();
   audio.playbackRate = r;
@@ -1899,8 +1909,8 @@ function applyBpm(next) {
   if (playing && byPiano()) startJpAudio();
   updateClock();
 }
-$('bpm-dn').onclick = () => applyBpm(curBpm - 4);
-$('bpm-up').onclick = () => applyBpm(curBpm + 4);
+$('bpm-dn').onclick = () => applyBpm(curBpm - 1);
+$('bpm-up').onclick = () => applyBpm(curBpm + 1);
 
 /* ---------- 选曲 ---------- */
 EXERCISES.forEach((ex, i) => {
