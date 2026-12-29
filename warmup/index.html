@@ -18,9 +18,7 @@ html,body{margin:0;height:100%;background:#1e2327;color:#e8ecf0;font:14px system
 .tab-sep{width:1px;height:20px;background:#3b434a;margin:0 2px;align-self:center}
 .opt{display:flex;align-items:center;gap:5px;color:#aeb6bf;font-size:13px;cursor:pointer;white-space:nowrap}
 .opt input{accent-color:#2ec4b6;width:15px;height:15px}
-#bpm-box{display:flex;align-items:center;gap:4px;background:#2b3136;border:1px solid #3b434a;border-radius:8px;padding:2px 6px;color:#e8ecf0;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
-#bpm-box button{border:0;background:none;color:#cbd5df;font-size:15px;line-height:1;width:22px;height:22px;border-radius:5px;cursor:pointer;padding:0}
-#bpm-box button:hover{background:#3b434a;color:#fff}
+#bpm-box{display:flex;align-items:center;gap:4px;background:#2b3136;border:1px solid #3b434a;border-radius:8px;padding:2px 8px;color:#e8ecf0;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #key-box{gap:4px;color:#aeb6bf}
 #key-sel{background:#2b3136;color:#5eead4;border:1px solid #3b434a;border-radius:8px;padding:4px 6px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .seg{display:flex;gap:2px;background:#2b3136;border:1px solid #3b434a;border-radius:8px;padding:2px}
@@ -36,7 +34,10 @@ html,body{margin:0;height:100%;background:#1e2327;color:#e8ecf0;font:14px system
 #v-reset{border:0;background:none;color:#5eead4;font:inherit;font-size:13px;cursor:pointer;padding:4px}
 #v-tips{display:flex;flex-wrap:wrap;gap:2px 12px;color:#cbd5df;font-size:13px;line-height:1.5}
 #v-tips b{color:#5eead4}
-#bpm-val{min-width:54px;text-align:center;font-weight:600;color:#5eead4}
+#bpm-val{width:38px;border:0;background:transparent;text-align:right;font:inherit;font-weight:600;color:#5eead4;padding:2px 0;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+#bpm-val::-webkit-outer-spin-button,#bpm-val::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+#bpm-val:focus{outline:none;background:#1e2327;border-radius:4px;box-shadow:0 0 0 1px #5eead4aa}
+.bpm-unit{color:#8fa0ab;font-size:12px;margin-right:2px}
 #tip{color:#8fa0ab;font-size:12px;white-space:nowrap}
 #jp-sel{background:#2b3136;color:#e8ecf0;border:1px solid #3b434a;border-radius:8px;padding:4px 8px;font:inherit;font-size:13px;cursor:pointer;max-width:170px}
 
@@ -207,9 +208,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   #tabs::-webkit-scrollbar,#overview::-webkit-scrollbar{display:none}
   .tab{flex:none;min-height:36px;padding:6px 12px}
   .tab-sep{flex:none}
-  #bpm-box{min-height:36px;padding:0 2px}
-  #bpm-box button{width:32px;height:34px;font-size:18px}
-  #bpm-val{min-width:50px}
+  #bpm-box{min-height:36px;padding:0 8px}
+  #bpm-val{width:36px;font-size:16px}
   #key-sel{height:36px;font-size:16px}
   .seg button{height:30px;padding:0 11px}
   #voice{gap:5px 8px;padding:5px max(8px,env(safe-area-inset-right)) 5px max(8px,env(safe-area-inset-left))}
@@ -268,10 +268,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   <div id="top">
     <span class="brand">跟唱练声</span>
     <div id="tabs"></div>
-    <div id="bpm-box" title="调整速度（音高不变）">
-      <button id="bpm-dn" type="button" aria-label="减速">−</button>
-      <span id="bpm-val">60 BPM</span>
-      <button id="bpm-up" type="button" aria-label="加速">+</button>
+    <div id="bpm-box" title="调整速度（音高不变，可直接输入 30–180）">
+      <input id="bpm-val" type="number" inputmode="numeric" min="30" max="180" step="1" value="60" aria-label="节拍速度 BPM"><span class="bpm-unit">BPM</span>
     </div>
     <label id="key-box" class="opt" style="display:none" title="移调（与简谱视唱相同）">1 = <select id="key-sel" aria-label="移调（1 = ?）"></select></label>
     <label class="opt" title="外放可能会被麦克风收进去干扰检测，建议戴耳机"><input type="checkbox" id="bgm" checked> 伴奏</label>
@@ -1899,7 +1897,7 @@ const getAC = () => ac || (ac = new (window.AudioContext || window.webkitAudioCo
 
 function applyBpm(next) {
   curBpm = Math.max(30, Math.min(180, Math.round(next)));
-  $('bpm-val').textContent = `${curBpm} BPM`;
+  $('bpm-val').value = String(curBpm);
   const r = rate();
   audio.playbackRate = r;
   if (recOn && curTake.rate !== r) { stopTakeRec(); startTakeRec(); } // 变速后另起一段
@@ -1909,8 +1907,19 @@ function applyBpm(next) {
   if (playing && byPiano()) startJpAudio();
   updateClock();
 }
-$('bpm-dn').onclick = () => applyBpm(curBpm - 1);
-$('bpm-up').onclick = () => applyBpm(curBpm + 1);
+$('bpm-val').addEventListener('change', () => {
+  const v = $('bpm-val').valueAsNumber;
+  if (Number.isFinite(v)) applyBpm(v);
+  else $('bpm-val').value = String(curBpm);
+});
+$('bpm-val').addEventListener('blur', () => {
+  $('bpm-val').value = String(curBpm);
+});
+$('bpm-val').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+  else if (e.key === 'Escape') { e.target.value = String(curBpm); e.target.blur(); }
+});
+$('bpm-val').addEventListener('focus', e => e.target.select());
 
 /* ---------- 选曲 ---------- */
 EXERCISES.forEach((ex, i) => {
