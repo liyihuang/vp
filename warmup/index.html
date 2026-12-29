@@ -1687,7 +1687,7 @@ function applyJpSelection(val) {
     activeJpSong = null;
     jpShift = 0;
     parsed = parseExercise(EXERCISES[exIdx]);
-    $('bpm-box').style.display = 'none';
+    $('bpm-box').style.display = '';
     $('key-box').style.display = 'none';
     $('bgm').parentElement.style.display = 'none';
     $('mon-wrap').style.display = '';
@@ -2055,7 +2055,7 @@ function selectExercise(i, autoPlay = false) {
   if (!freeTab) { activeJpSong = null; jpShift = 0; }
   $('jp-sel').style.display = freeTab ? '' : 'none';
   if (freeTab) $('jp-sel').value = '';
-  $('bpm-box').style.display = freeTab ? 'none' : '';
+  $('bpm-box').style.display = '';
   $('key-box').style.display = 'none';
   $('bgm').parentElement.style.display = freeTab ? 'none' : '';
   $('cue').parentElement.style.display = freeTab ? 'none' : '';
