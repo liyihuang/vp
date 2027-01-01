@@ -261,6 +261,17 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .beatlight.on{background:#2ec4b6;border-color:#2ec4b6;box-shadow:0 0 0 2px #2ec4b644}
 .beatlight.on:first-child{background:#f59e0b;border-color:#f59e0b;box-shadow:0 0 0 2px #f59e0b44}
 .beatlights[hidden]{display:none}
+/* 歌词栏：上一句 + 当前句大字（已唱变暗、正在唱高亮）+ 下一句 */
+#lyrics{padding:6px 16px 8px;background:#1a1f23;border-bottom:1px solid #30373e;text-align:center;z-index:3}
+#lyrics[hidden]{display:none}
+.ly-prev,.ly-next{font-size:clamp(14px,2.1vw,17px);line-height:1.4;min-height:1.4em;color:#6b7782;letter-spacing:.04em;white-space:pre-wrap;overflow-wrap:anywhere}
+.ly-prev{margin-bottom:2px;color:#55606a}
+.ly-next{margin-top:2px}
+.ly-cur{font-size:clamp(20px,3.6vw,30px);line-height:1.5;min-height:1.5em;color:#e8ecf0;letter-spacing:.06em;white-space:pre-wrap;overflow-wrap:anywhere}
+.ly-t.done{color:#5d6872}
+.ly-t.now{color:#fde68a;font-weight:700;text-shadow:0 0 12px #fde68a55}
+.ly-empty{font-size:14px;color:#8a949e;letter-spacing:0}
+@media (max-height:500px){#lyrics{padding:3px 10px}.ly-cur{font-size:18px}.ly-prev,.ly-next{display:none}}
 </style>
 </head>
 <body>
@@ -282,6 +293,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
       <option value="">纯自由（无曲谱）</option>
     </select>
     <label class="opt"><input type="checkbox" id="jianpu" checked> 简谱</label>
+    <label class="opt" id="lyric-wrap" style="display:none" title="在滚动谱面上方单独显示歌词栏（只在选了简谱曲目时可用）"><input type="checkbox" id="lyric"> 歌词</label>
     <span id="tip">建议戴耳机 · 空格播放/暂停 · 点琴键听标准音</span>
   </div>
   <div id="voice" hidden>
@@ -301,6 +313,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
     <div id="v-tips"></div>
   </div>
   <div id="overview" title="完整音程谱面 · 点任意音符可跳转"></div>
+  <div id="lyrics" hidden aria-live="off"></div>
 
   <div id="stage">
     <canvas id="cv"></canvas>
@@ -685,13 +698,23 @@ function curMeterInfo(atCursor = cursor) {
     const stretch = (activeJpSong.bpm || 1) / (bar.bpm || activeJpSong.bpm || 1);
     return { beats, beatSec: unit * (60 / curBpm) * stretch };
   }
+  if (isInterval()) {
+    const curBeat = atCursor / BEAT;
+    let bi = 0;
+    for (let i = 0; i < parsed.barBeats.length - 1; i++) {
+      if (curBeat >= parsed.barBeats[i] - 0.005) bi = i;
+      else break;
+    }
+    const len = (parsed.barBeats[bi + 1] ?? parsed.totalBeats) - (parsed.barBeats[bi] ?? 0);
+    return { beats: Math.max(1, Math.round(len || 4)), beatSec: 60 / curBpm };
+  }
   return { beats: 4, beatSec: 60 / curBpm };
 }
 
 function setupBeatLights(count = curMeterInfo().beats) {
   const box = $('beatLights');
   if (!box) return;
-  const show = $('metronome')?.checked || $('countIn')?.checked;
+  const show = $('metronome')?.checked || (!isInterval() && $('countIn')?.checked);
   box.hidden = !show;
   if (box.children.length === count) return;
   box.replaceChildren();
@@ -809,9 +832,10 @@ function tickMetronome() {
   const barStart = parsed.barBeats[bi] ?? 0;
   const bInBar = Math.max(0, Math.round(idx - barStart));
   const strong = Math.abs(idx - barStart) < 0.05;
-  setupBeatLights(4);
+  const beats = isInterval() ? curMeterInfo(idx * BEAT + 0.01).beats : 4;
+  setupBeatLights(beats);
   clickBeat(strong);
-  flashBeatLight(bInBar % 4);
+  flashBeatLight(bInBar % beats);
 }
 document.addEventListener('change', e => {
   if (e.target.id === 'metronome' || e.target.id === 'countIn') {
@@ -1276,7 +1300,7 @@ function pickAbPoint(pt) {
 
 function enterAbGap() {
   if (!abLoop || abGap) return;
-  if ($('countIn')?.checked) {
+  if (!isInterval() && $('countIn')?.checked) {
     // 每次 AB 循环重新开始前，如果勾选了一小节预备拍，都先来一次预备拍
     playing = false;
     metLastKey = '';
@@ -1467,6 +1491,9 @@ let jpPlayTimer = null, jpScheduledIdx = 0;
 const isFree = () => EXERCISES[exIdx]?.kind === 'free' && !activeJpSong;
 const isJp = () => EXERCISES[exIdx]?.kind === 'free' && !!activeJpSong;
 const isVoice = () => EXERCISES[exIdx]?.id === '12345';
+const isInterval = () => EXERCISES[exIdx]?.group === 'interval';
+// 「歌词」选项只在选了简谱曲目时出现
+const syncLyricBox = () => { $('lyric-wrap').style.display = isJp() ? '' : 'none'; };
 const byPiano = () => isJp() || isVoice(); // 没有伴奏文件，用钢琴采样弹
 let pianoLoading = false, pianoRun = 0;
 
@@ -1706,6 +1733,7 @@ function applyJpSelection(val) {
     $('mon-wrap').style.display = '';
     if (activeJpSong.bpm) applyBpm(activeJpSong.bpm);
   }
+  syncLyricBox();
   renderOverview(EXERCISES[exIdx]);
   updateClock();
   updateBadge();
@@ -2059,7 +2087,9 @@ function selectExercise(i, autoPlay = false) {
   $('key-box').style.display = 'none';
   $('bgm').parentElement.style.display = freeTab ? 'none' : '';
   $('cue').parentElement.style.display = freeTab ? 'none' : '';
+  $('countIn').parentElement.style.display = isInterval() ? 'none' : '';
   $('mon-wrap').style.display = freeTab ? '' : 'none';
+  syncLyricBox();
   if (!freeTab && monGain) { $('mon').checked = false; monGain.gain.value = 0; }
   stopJpAudio();
   if (!freeTab && !isVoice()) {
@@ -2072,6 +2102,7 @@ function selectExercise(i, autoPlay = false) {
     audio.load();
     if (isVoice()) applyBpm(curBpm);
   }
+  setupBeatLights();
   updateClock();
   updateBadge();
   if (autoPlay && !freeTab) play();
@@ -2143,7 +2174,7 @@ function play() {
   }
   selectedNote = null;
   $('cmp').classList.remove('show');
-  if ($('countIn')?.checked && (abLoop || isJp() || EXERCISES[exIdx].kind === 'groups' || !$('cue').checked || cursor > 0.05)) {
+  if (!isInterval() && $('countIn')?.checked && (abLoop || isJp() || EXERCISES[exIdx].kind === 'groups' || !$('cue').checked || cursor > 0.05)) {
     runCountIn(() => startPlaybackNow());
     return;
   }
@@ -2883,6 +2914,7 @@ function frame(now) {
   updateMeter(curMidi, active);
   updateClock();
   updateBadge();
+  updateLyrics();
   draw();
 }
 
@@ -2931,7 +2963,85 @@ addEventListener('keydown', e => {
 
 $('mon').onchange = () => { if (monGain) monGain.gain.value = $('mon').checked ? 1 : 0; };
 
+/* ---------- 歌词栏 ---------- */
+let lyricSrc = null, lyricLines = [], lyricLineIdx = -2, lyricTokIdx = -2, lyricEls = [];
+const lyricSkip = t => !t || /^[_\-–—]+$/.test(t);
+// 把曲谱里的字按句子分组：休止超过一拍、新段落开头、句末标点、或一句太长都另起一句
+function buildLyricLines(p) {
+  const lines = [], secBars = new Set((p.sections || []).map(s => s.barIdx));
+  let cur = null, prevEnd = null, lastBar = -1;
+  for (const n of p.notes) {
+    const t = (n.lyric || '').trim();
+    const gap = prevEnd != null && n.startBeat - prevEnd >= 0.99;
+    const newSec = n.barIdx !== lastBar && secBars.has(n.barIdx);
+    lastBar = n.barIdx;
+    prevEnd = n.endBeat;
+    if (lyricSkip(t)) continue;
+    if (!cur || gap || newSec || cur.toks.length >= 24) {
+      cur = { toks: [], start: n.start };
+      lines.push(cur);
+    }
+    cur.toks.push({ t: /[A-Za-z0-9']$/.test(t) ? t + ' ' : t, start: n.start });
+    // 句号、问号就结束这一句；句子较长时，遇到逗号也断开，避免从词中间切
+    if ((/[。？！?!]$/.test(t) && cur.toks.length >= 6) || (/[，,；;、]$/.test(t) && cur.toks.length >= 14)) cur = null;
+  }
+  return lines;
+}
+function paintLyricLine(el, line, live) {
+  el.replaceChildren();
+  const els = [];
+  for (const tok of line?.toks || []) {
+    const s = document.createElement('span');
+    s.className = 'ly-t';
+    s.textContent = tok.t;
+    el.append(s);
+    els.push(s);
+  }
+  if (live) lyricEls = els;
+}
+function updateLyrics() {
+  const box = $('lyrics'), on = isJp() && $('lyric').checked;
+  if (box.hidden === on) box.hidden = !on;
+  if (!on) return;
+  if (lyricSrc !== parsed) {
+    lyricSrc = parsed;
+    lyricLines = buildLyricLines(parsed);
+    lyricLineIdx = -2;
+    lyricTokIdx = -2;
+  }
+  if (!lyricLines.length) {
+    if (lyricLineIdx !== -3) {
+      lyricLineIdx = -3;
+      box.innerHTML = '<div class="ly-cur ly-empty">这首曲子没有歌词</div>';
+    }
+    return;
+  }
+  let li = 0;
+  // 等下一句真正开始再切，避免当前句还没唱完就被换走；下一句本身一直在下方显示
+  while (li + 1 < lyricLines.length && lyricLines[li + 1].start <= cursor + 0.02) li++;
+  if (li !== lyricLineIdx) {
+    lyricLineIdx = li;
+    lyricTokIdx = -2;
+    box.innerHTML = '<div class="ly-prev"></div><div class="ly-cur"></div><div class="ly-next"></div>';
+    paintLyricLine(box.children[0], lyricLines[li - 1], false);
+    paintLyricLine(box.children[1], lyricLines[li], true);
+    paintLyricLine(box.children[2], lyricLines[li + 1], false);
+  }
+  const toks = lyricLines[li].toks;
+  let ti = -1;
+  while (ti + 1 < toks.length && toks[ti + 1].start <= cursor + 0.02) ti++;
+  if (ti !== lyricTokIdx) {
+    lyricTokIdx = ti;
+    lyricEls.forEach((s, i) => {
+      s.classList.toggle('done', i < ti);
+      s.classList.toggle('now', i === ti);
+    });
+  }
+}
+
 /* ---------- 初始化 ---------- */
+try { $('lyric').checked = localStorage.getItem('warmup-lyric') === '1'; } catch {}
+$('lyric').onchange = () => { try { localStorage.setItem('warmup-lyric', $('lyric').checked ? '1' : '0'); } catch {} };
 selectExercise(0, false);
 requestAnimationFrame(frame);
 }
